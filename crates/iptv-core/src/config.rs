@@ -1044,11 +1044,20 @@ mod tests {
     fn portable_settings_beside_the_executable_come_first() {
         let candidates = config_candidates();
         let exe_config = exe_dir().expect("exe dir").join(CONFIG_FILE_NAME);
+        // macOS is the exception (#122): the per-user location in
+        // ~/Library/Application Support comes first there, because
+        // the executable lives inside the .app bundle.
+        let expected_first = if cfg!(target_os = "macos") {
+            user_config_dir().join(CONFIG_FILE_NAME)
+        } else {
+            exe_config.clone()
+        };
         assert_eq!(
             candidates.first(),
-            Some(&exe_config),
-            "portable settings win over per-user ones: {candidates:?}"
+            Some(&expected_first),
+            "first read candidate: {candidates:?}"
         );
+        assert!(candidates.contains(&exe_config));
         assert!(candidates.contains(&user_config_dir().join(CONFIG_FILE_NAME)));
         // Whatever loaded first is where saves go: with both copies
         // present the portable one is the loaded (and saved) path.
@@ -1072,8 +1081,15 @@ mod tests {
         // The test binary's own directory is writable, so the
         // portable target wins; an unwritable executable directory
         // (read-only install) falls back instead of failing saves.
+        // macOS is the exception (#122): the write target is always
+        // the per-user location, never the .app bundle.
         let target = default_write_target();
-        assert_eq!(target, exe_dir().expect("exe dir").join(CONFIG_FILE_NAME));
+        let expected = if cfg!(target_os = "macos") {
+            user_config_dir().join(CONFIG_FILE_NAME)
+        } else {
+            exe_dir().expect("exe dir").join(CONFIG_FILE_NAME)
+        };
+        assert_eq!(target, expected);
         assert!(dir_writable(&std::env::temp_dir()));
         assert!(!dir_writable(Path::new("/nonexistent-iptv-dir")));
     }
