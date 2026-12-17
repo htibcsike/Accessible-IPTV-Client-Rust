@@ -173,6 +173,8 @@ if launch_and_play B; then
 fi
 stop_app
 
+# The stream file is regenerable bulk; keep the artifact small.
+rm -f "$WORK/site/test.mp4"
 say "artifacts in $WORK"
 if [ "$FAILURES" -eq 0 ]; then
   say "RESULT: all checks passed"

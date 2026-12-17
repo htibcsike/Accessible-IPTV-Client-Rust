@@ -39,7 +39,29 @@ jobs:
         run: cargo build --release --locked -p iptv-app
 
       - name: Run the MPV live check
-        run: bash tools/mpv-linux-check/run.sh
+        run: |
+          set -o pipefail
+          bash tools/mpv-linux-check/run.sh 2>&1 | tee /tmp/mpv-harness-output.txt
+
+      # The harness's verdict lines and the app logs are small
+      # text; emit them as annotations so they can be read back
+      # through the API without downloading the artifact.
+      - name: Surface check output
+        if: always()
+        run: |
+          esc() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n'; }
+          if [ -f /tmp/mpv-harness-output.txt ]; then
+            grep -E "PASS:|FAIL:|RESULT:|NOTE:" /tmp/mpv-harness-output.txt | head -40 | while IFS= read -r line; do
+              echo "::warning::$(printf '%s' "$line" | esc)"
+            done
+          fi
+          for f in /tmp/mpvcheck.*/tmp/logs/iptvclient_epg_debug.log /tmp/mpvcheck.*/app-B.log /tmp/mpvcheck.*/app-A.log; do
+            [ -f "$f" ] || continue
+            echo "::warning::$(printf '== %s' "$f" | esc)"
+            tail -8 "$f" | while IFS= read -r line; do
+              echo "::warning::$(printf '%s' "$line" | esc)"
+            done
+          done
 
       - name: Upload check artifacts
         if: always()
