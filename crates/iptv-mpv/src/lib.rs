@@ -664,6 +664,9 @@ fn resolve_wid(surface: MpvSurface) -> Option<usize> {
 pub fn x11_window_id(widget: usize) -> Option<usize> {
     type GtkWidgetGetWindowFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
     type GtkWidgetRealizeFn = unsafe extern "C" fn(*mut c_void);
+    type GtkWidgetGetToplevelFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+    type GtkWidgetGetAllocatedFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+    type GdkWindowGetSizeFn = unsafe extern "C" fn(*mut c_void) -> c_int;
     type GdkX11WindowGetTypeFn = unsafe extern "C" fn() -> usize;
     type GTypeInstanceIsAFn = unsafe extern "C" fn(*mut c_void, usize) -> c_int;
     type GdkX11WindowGetXidFn = unsafe extern "C" fn(*mut c_void) -> std::ffi::c_ulong;
@@ -672,16 +675,46 @@ pub fn x11_window_id(widget: usize) -> Option<usize> {
     let gobject = unsafe { Library::new("libgobject-2.0.so.0") }.ok()?;
     let get_window = *unsafe { gtk.get::<GtkWidgetGetWindowFn>(b"gtk_widget_get_window") }.ok()?;
     let realize = *unsafe { gtk.get::<GtkWidgetRealizeFn>(b"gtk_widget_realize") }.ok()?;
+    let get_toplevel =
+        *unsafe { gtk.get::<GtkWidgetGetToplevelFn>(b"gtk_widget_get_toplevel") }.ok()?;
+    let get_alloc_width =
+        *unsafe { gtk.get::<GtkWidgetGetAllocatedFn>(b"gtk_widget_get_allocated_width") }.ok()?;
+    let get_alloc_height =
+        *unsafe { gtk.get::<GtkWidgetGetAllocatedFn>(b"gtk_widget_get_allocated_height") }.ok()?;
+    let win_width = *unsafe { gdk.get::<GdkWindowGetSizeFn>(b"gdk_window_get_width") }.ok()?;
+    let win_height = *unsafe { gdk.get::<GdkWindowGetSizeFn>(b"gdk_window_get_height") }.ok()?;
     let x11_type = *unsafe { gdk.get::<GdkX11WindowGetTypeFn>(b"gdk_x11_window_get_type") }.ok()?;
     let is_a = *unsafe { gobject.get::<GTypeInstanceIsAFn>(b"g_type_check_instance_is_a") }.ok()?;
     let get_xid = *unsafe { gdk.get::<GdkX11WindowGetXidFn>(b"gdk_x11_window_get_xid") }.ok()?;
-    unsafe { realize(widget as *mut c_void) };
-    let window = unsafe { get_window(widget as *mut c_void) };
+    let widget = widget as *mut c_void;
+    // Realize the whole hierarchy from the toplevel down: a
+    // widget inside a not-yet-realized player window has no
+    // window of its own yet, and get_window would silently
+    // return an ancestor's window (mpv would render into the
+    // frame and the toolkit would paint over it).
+    let toplevel = unsafe { get_toplevel(widget) };
+    if !toplevel.is_null() {
+        unsafe { realize(toplevel) };
+    }
+    unsafe { realize(widget) };
+    let window = unsafe { get_window(widget) };
     if window.is_null() {
         return None;
     }
     if unsafe { is_a(window, x11_type()) } == 0 {
         return None;
+    }
+    // The window must be the widget's own: if it is larger
+    // than the widget's allocation it is an ancestor's window,
+    // which is not an embed surface.
+    let alloc_w = unsafe { get_alloc_width(widget) };
+    let alloc_h = unsafe { get_alloc_height(widget) };
+    if alloc_w > 0 && alloc_h > 0 {
+        let ww = unsafe { win_width(window) };
+        let wh = unsafe { win_height(window) };
+        if (ww - alloc_w).abs() > 4 || (wh - alloc_h).abs() > 4 {
+            return None;
+        }
     }
     let xid = unsafe { get_xid(window) };
     (xid != 0).then_some(xid as usize)
