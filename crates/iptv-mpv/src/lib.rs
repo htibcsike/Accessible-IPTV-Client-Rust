@@ -7,9 +7,11 @@
 //! libmpv is dlopen'd at first use so its absence never breaks
 //! startup, and it is never bundled: the runtime comes from the
 //! system (a Windows libmpv install, a distro package, Homebrew).
-//! The engine is audio-only in this slice: the video output is
-//! the null driver, so no window is ever created. Embedded video
-//! is a later slice of the spec.
+//! Without a window the engine is audio-only: the video
+//! output is the null driver and no window is ever created.
+//! Given a native parent window (Windows `wid` embedding, spec
+//! 0008 section 7.1), libmpv renders video into that surface
+//! while the app keeps owning layout, focus and input.
 //!
 //! One engine owns one libmpv client. Commands (`loadfile`,
 //! `stop`, property writes) may be issued from any thread — the
@@ -401,23 +403,43 @@ fn load_library() -> Result<Library, MpvLoadError> {
     )))
 }
 
-/// Deterministic options set before initialization (spec 0008
-/// section 6.1): no user configuration or scripts, no native key
-/// handling, no terminal, no window — the app owns every input
-/// and the slice is audio-only, so the video output is the null
-/// driver. `volume-max` matches the app's 0–200 slider so the
+/// Deterministic base options set before initialization
+/// (spec 0008 section 6.1): no user configuration or scripts,
+/// no native key handling, no terminal — the app owns every
+/// input. `volume-max` matches the app's 0–200 slider so the
 /// boost range behaves like the VLC engine's.
-const INIT_OPTIONS: [(&str, &str); 9] = [
+const BASE_OPTIONS: [(&str, &str); 8] = [
     ("config", "no"),
     ("load-scripts", "no"),
     ("osc", "no"),
     ("input-default-bindings", "no"),
     ("input-vo-keyboard", "no"),
     ("terminal", "no"),
-    ("vo", "null"),
     ("idle", "yes"),
     ("volume-max", "200"),
 ];
+
+/// The full option set for one client: the deterministic base
+/// plus the video arrangement. With a native parent window the
+/// client embeds into it (`wid`, spec 0008 section 7.1) and the
+/// default video output renders there; without one the video
+/// output is the null driver, so no window is ever created and
+/// the engine is audio-only. A zero handle is no handle:
+/// `wid=0` has platform-specific effects and is never passed
+/// through.
+fn init_options(window: Option<usize>) -> Vec<(String, String)> {
+    let mut options: Vec<(String, String)> = BASE_OPTIONS
+        .iter()
+        .map(|(name, value)| ((*name).to_string(), (*value).to_string()))
+        .collect();
+    match window {
+        Some(handle) if handle != 0 => {
+            options.push(("wid".to_string(), handle.to_string()));
+        }
+        _ => options.push(("vo".to_string(), "null".to_string())),
+    }
+    options
+}
 
 /// The header lines for one load, as `Name: value` strings for
 /// the `http-header-fields` node list. The user agent travels
@@ -466,6 +488,7 @@ struct EngineInner {
     fns: Functions,
     snapshot: Arc<Mutex<Snapshot>>,
     event_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    embedded_window: Option<usize>,
 }
 
 unsafe impl Send for EngineInner {}
@@ -541,13 +564,20 @@ fn event_loop(ctx: *mut c_void, wait_event: WaitEventFn, snapshot: &Arc<Mutex<Sn
 impl MpvEngine {
     /// Load libmpv and create and initialize a client.
     ///
+    /// `window` is the native parent surface for embedded video
+    /// (a Windows HWND as an address, the surface the VLC engine
+    /// renders into); `None` — or a zero handle — keeps the
+    /// engine audio-only. The handle must be realized and must
+    /// outlive the engine: `wid` is fixed at initialization, so
+    /// a different surface needs a new engine.
+    ///
     /// # Errors
     /// [`MpvLoadError::Unavailable`] when this build does not
     /// offer the engine or no library loads,
     /// [`MpvLoadError::Incompatible`] for a wrong API version or
     /// a missing mandatory symbol, and [`MpvLoadError::Native`]
     /// when client creation or initialization fails.
-    pub fn new() -> Result<Self, MpvLoadError> {
+    pub fn new(window: Option<usize>) -> Result<Self, MpvLoadError> {
         if !platform_supported() {
             return Err(MpvLoadError::Unavailable(
                 "the MPV engine is available on Windows only in this version.".to_string(),
@@ -574,11 +604,12 @@ impl MpvEngine {
             unsafe { (fns.terminate_destroy)(ctx) };
             MpvLoadError::Native(message)
         };
-        for (name, value) in INIT_OPTIONS {
-            let Ok(c_name) = CString::new(name) else {
+        let window = window.filter(|handle| *handle != 0);
+        for (name, value) in init_options(window) {
+            let Ok(c_name) = CString::new(name.as_str()) else {
                 continue;
             };
-            let Ok(c_value) = CString::new(value) else {
+            let Ok(c_value) = CString::new(value.as_str()) else {
                 continue;
             };
             if unsafe { (fns.set_option_string)(ctx, c_name.as_ptr(), c_value.as_ptr()) } < 0 {
@@ -620,8 +651,18 @@ impl MpvEngine {
                 fns,
                 snapshot,
                 event_thread: Mutex::new(Some(event_thread)),
+                embedded_window: window,
             }),
         })
+    }
+
+    /// The native window this engine embeds video into, when it
+    /// was created with one. The app compares it against the
+    /// surface a new load wants and recreates the engine when
+    /// they differ, because `wid` is fixed at initialization.
+    #[must_use]
+    pub fn embedded_window(&self) -> Option<usize> {
+        self.inner.embedded_window
     }
 
     /// Load and play a URL with the stream's headers. Command
@@ -784,24 +825,52 @@ impl MpvEngine {
         }
     }
 
-    /// Read a seconds-valued property as milliseconds.
-    fn property_seconds(&self, name: &str) -> i64 {
-        let Ok(c_name) = CString::new(name) else {
-            return -1;
-        };
+    /// Read a property as owned text, or `None` when libmpv
+    /// has no value for it.
+    fn property_string(&self, name: &str) -> Option<String> {
+        let c_name = CString::new(name).ok()?;
         let raw = unsafe { (self.inner.fns.get_property_string)(self.inner.ctx, c_name.as_ptr()) };
         if raw.is_null() {
-            return -1;
+            return None;
         }
         let text = unsafe { CStr::from_ptr(raw) }
             .to_string_lossy()
             .into_owned();
         unsafe { (self.inner.fns.free)(raw.cast::<c_void>()) };
-        text.parse::<f64>().map_or(-1, |seconds| {
-            #[allow(clippy::cast_possible_truncation)] // a media position fits an i64 of ms
-            let ms = (seconds * 1000.0) as i64;
-            ms
+        Some(text)
+    }
+
+    /// Read a seconds-valued property as milliseconds.
+    fn property_seconds(&self, name: &str) -> i64 {
+        self.property_string(name).map_or(-1, |text| {
+            text.parse::<f64>().map_or(-1, |seconds| {
+                #[allow(clippy::cast_possible_truncation)] // a media position fits an i64 of ms
+                let ms = (seconds * 1000.0) as i64;
+                ms
+            })
         })
+    }
+
+    /// The decoded video size (width, height) in pixels, when a
+    /// video track is decoded and its parameters are known.
+    #[must_use]
+    pub fn video_dimensions(&self) -> Option<(i64, i64)> {
+        let width = self
+            .property_string("video-params/w")?
+            .parse::<i64>()
+            .ok()?;
+        let height = self
+            .property_string("video-params/h")?
+            .parse::<i64>()
+            .ok()?;
+        (width > 0 && height > 0).then_some((width, height))
+    }
+
+    /// The name of the video output driver in use
+    /// (`current-vo`), for diagnostics.
+    #[must_use]
+    pub fn current_vo(&self) -> Option<String> {
+        self.property_string("current-vo")
     }
 }
 
@@ -943,10 +1012,22 @@ mod tests {
     #[test]
     fn new_is_unavailable_off_windows() {
         assert!(!platform_supported());
-        let Err(error) = MpvEngine::new() else {
+        let Err(error) = MpvEngine::new(None) else {
             panic!("the MPV engine must not construct off Windows in this slice");
         };
         assert!(matches!(error, MpvLoadError::Unavailable(_)));
         assert!(error.is_terminal());
+    }
+
+    #[test]
+    fn init_options_embed_only_with_a_real_handle() {
+        let embedded = init_options(Some(4242));
+        assert!(embedded.iter().any(|(n, v)| n == "wid" && v == "4242"));
+        assert!(!embedded.iter().any(|(n, v)| n == "vo" && v == "null"));
+        for window in [None, Some(0)] {
+            let plain = init_options(window);
+            assert!(plain.iter().any(|(n, v)| n == "vo" && v == "null"));
+            assert!(!plain.iter().any(|(n, _)| n == "wid"));
+        }
     }
 }

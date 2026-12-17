@@ -13200,6 +13200,7 @@ fn deliver_vlc_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status
 enum MpvOp {
     Load {
         engine: Option<iptv_mpv::MpvEngine>,
+        window: Option<usize>,
         url: String,
         headers: iptv_core::playback::StreamHeaders,
         reply: MpvLoadReply,
@@ -13217,13 +13218,14 @@ fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
             match op {
                 MpvOp::Load {
                     engine,
+                    window,
                     url,
                     headers,
                     reply,
                 } => {
                     let result = match engine {
                         Some(engine) => engine.play_url(&url, &headers).map(|()| None),
-                        None => match iptv_mpv::MpvEngine::new() {
+                        None => match iptv_mpv::MpvEngine::new(window) {
                             Ok(engine) => engine.play_url(&url, &headers).map(|()| Some(engine)),
                             Err(error) => Err(error),
                         },
@@ -13246,16 +13248,36 @@ fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
 /// is gone; the caller turns that into a session error — there
 /// is no fallback engine behind MPV (spec 0008).
 fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> bool {
-    let (engine, sender, generation) = {
+    let (engine, window, sender, generation) = {
         let mut state = player.borrow_mut();
         let sender = state.mpv_ops.get_or_insert_with(spawn_mpv_ops).clone();
-        (state.mpv.clone(), sender, state.session.generation())
+        // The surface a load wants, by the VLC path's per-load
+        // rule: the media control's handle while video is
+        // visible, no window otherwise. `wid` is fixed when the
+        // client initializes, so an engine created for a
+        // different surface is not reused — the worker creates a
+        // matching one and the load reply adopts it.
+        let handle = if state.video_visible {
+            state
+                .window
+                .as_ref()
+                .map_or(0, |win| win.media.get_handle() as usize)
+        } else {
+            0
+        };
+        let window = (handle != 0).then_some(handle);
+        let engine = match &state.mpv {
+            Some(engine) if engine.embedded_window() == window => Some(engine.clone()),
+            _ => None,
+        };
+        (engine, window, sender, state.session.generation())
     };
     let reply: MpvLoadReply = std::sync::Arc::new(std::sync::Mutex::new(None));
     player.borrow_mut().mpv_load_reply = Some((generation, std::sync::Arc::clone(&reply)));
     let sent = sender
         .send(MpvOp::Load {
             engine,
+            window,
             url: request.url.clone(),
             headers: request.headers.clone(),
             reply,
@@ -17660,6 +17682,18 @@ fn poll_mpv_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
                     SessionState::Playing | SessionState::Paused
                 ) {
                     state.session.on_event(EngineEvent::Started, now_ms());
+                    // Sanitized diagnostics (spec 0008 section
+                    // 7.3): the output driver and decoded size
+                    // only, never the stream address.
+                    let vo = engine.current_vo().unwrap_or_else(|| "unknown".to_string());
+                    let video = match engine.video_dimensions() {
+                        Some((width, height)) => format!("{width}x{height}"),
+                        None => "none".to_string(),
+                    };
+                    iptv_core::applog::info(
+                        "player",
+                        &format!("MPV playback confirmed: vo {vo}, video {video}"),
+                    );
                     if let Some(win) = &state.window {
                         win.frame
                             .set_title(&format!("{} — Player", state.session.announcement()));
