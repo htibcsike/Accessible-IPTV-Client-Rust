@@ -996,10 +996,11 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
 name = "iptv-app"
-version = "0.4.64"
+version = "0.4.65"
 dependencies = [
  "chrono",
  "iptv-core",
+ "iptv-mpv",
  "iptv-sapi",
  "iptv-vlc",
  "live-region",
@@ -1014,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "iptv-core"
-version = "0.4.64"
+version = "0.4.65"
 dependencies = [
  "aes",
  "base64",
@@ -1045,22 +1046,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "iptv-mpv"
+version = "0.4.65"
+dependencies = [
+ "iptv-core",
+ "libloading 0.9.1",
+]
+
+[[package]]
 name = "iptv-sapi"
-version = "0.4.64"
+version = "0.4.65"
 dependencies = [
  "iptv-core",
 ]
 
 [[package]]
 name = "iptv-signer"
-version = "0.4.64"
+version = "0.4.65"
 dependencies = [
  "minisign",
 ]
 
 [[package]]
 name = "iptv-vlc"
-version = "0.4.64"
+version = "0.4.65"
 dependencies = [
  "iptv-core",
  "libloading 0.9.1",
