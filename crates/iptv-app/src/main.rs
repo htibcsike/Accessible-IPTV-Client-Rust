@@ -54,7 +54,7 @@ use iptv_core::{
         CastChannel, CastDevice, CastEvent, CastPlayOutcome, CastRoute, CastSession, CastWorker,
     },
     categories::Category,
-    config::{self, Config},
+    config::{self, Config, PlayerBackend},
     dvr::{channel_from_snapshot, DvrAction, DvrSchedule},
     epg::{
         airing_index, epg_info_message, epg_row_label, epg_time_range, hash_epg_sources,
@@ -914,11 +914,23 @@ enum ActiveEngine {
     #[default]
     Fallback,
     Vlc,
+    /// The libmpv backend (spec 0008): chosen by the
+    /// `internal_player_backend` setting, never a fallback
+    /// another engine degrades to.
+    Mpv,
 }
 
 /// The in-flight VLC worker load's result slot (P18):
 /// (session generation, was-a-retry, reply).
 type VlcLoadReply = std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>;
+
+/// The in-flight MPV worker load's result slot (spec 0008):
+/// on success, the engine the worker created for this load
+/// if it had to create one; on failure, the classified
+/// load error.
+type MpvLoadReply = std::sync::Arc<
+    std::sync::Mutex<Option<Result<Option<iptv_mpv::MpvEngine>, iptv_mpv::MpvLoadError>>>,
+>;
 
 /// A subtitle file load's result slot (P09): (generation,
 /// parsed cues or the load error).
@@ -969,6 +981,20 @@ struct PlayerState {
     /// libVLC starting on its own thread: the first run after an
     /// install scans every plugin for about 16 s (validation 0071).
     vlc_loader: Option<std::sync::mpsc::Receiver<Result<iptv_vlc::VlcEngine, String>>>,
+    /// The libmpv engine (spec 0008), created lazily on the
+    /// MPV ops worker at the first MPV play. The VLC fields
+    /// above and these never drive each other's sessions.
+    mpv: Option<iptv_mpv::MpvEngine>,
+    /// The MPV transport worker's channel: loads and stops
+    /// are serialized there, off the UI thread, like VLC's.
+    mpv_ops: Option<std::sync::mpsc::Sender<MpvOp>>,
+    /// The in-flight MPV worker load's result slot:
+    /// (session generation, reply).
+    mpv_load_reply: Option<(u64, MpvLoadReply)>,
+    mpv_active: bool,
+    /// Whether the queued MPV stop has landed (provider
+    /// connection accounting, the `vlc_stop_done` twin).
+    mpv_stop_done: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// The play waiting for that start; a later play replaces it.
     pending_play: Option<(Channel, PlaybackRequest)>,
     /// Whether this stream was started with video. Reconnects keep
@@ -1148,6 +1174,10 @@ struct PlayerState {
 }
 
 impl Default for PlayerState {
+    // The flat field bag grows a field per feature; the
+    // initializer is a plain list by design (see the
+    // note on the struct itself).
+    #[allow(clippy::too_many_lines)]
     fn default() -> Self {
         Self {
             session: PlaybackSession::new(),
@@ -1160,6 +1190,11 @@ impl Default for PlayerState {
             vlc_tracks_ready: false,
             vlc_error: None,
             vlc_loader: None,
+            mpv: None,
+            mpv_ops: None,
+            mpv_load_reply: None,
+            mpv_active: false,
+            mpv_stop_done: None,
             pending_play: None,
             video_visible: true,
             fullscreen_layout_pending: false,
@@ -5418,7 +5453,7 @@ fn single_stream_busy(
             // on the ops worker holds its connection until the
             // stop lands.
             if state.session.current().is_none()
-                && vlc_stop_pending(&state)
+                && (vlc_stop_pending(&state) || mpv_stop_pending(&state))
                 && iptv_core::catchup_direct::single_stream_provider_key(&state.last_played_url)
                     == key
             {
@@ -6036,7 +6071,10 @@ fn account_connections_in_use(wiring: &Wiring, accounts: &[ProviderAccount], key
         let player = wiring.player.borrow();
         // PR #49: a session whose VLC stop is still executing
         // counts too — its connection is not released yet.
-        if player.session.current().is_some() || vlc_stop_pending(&player) {
+        if player.session.current().is_some()
+            || vlc_stop_pending(&player)
+            || mpv_stop_pending(&player)
+        {
             if let Some(channel) = &player.current_channel {
                 if iptv_core::providers::channel_account_key(channel, accounts).as_deref()
                     == Some(key)
@@ -8145,6 +8183,11 @@ pub const OPEN_LOGS: i32 = 5192;
 pub const COPY_DEBUG: i32 = 5193;
 pub const ABOUT: i32 = 5194;
 pub const REPORT_ISSUE: i32 = 5232;
+/// The Built-in Playback Engine radio range (spec 0008):
+/// `ENGINE_RADIO_BASE..+2` — VLC, then MPV. 5233 and 5234
+/// are free; `REPORT_ISSUE` (5232) and the speech range
+/// (5240+) bound them.
+pub const ENGINE_RADIO_BASE: i32 = 5233;
 pub const READ_PREVIOUS_SUBTITLE: i32 = 5187;
 pub const REVIEW_SUBTITLES: i32 = 5188;
 pub const SUBTITLE_CAPABILITIES: i32 = 5189;
@@ -9527,6 +9570,26 @@ fn build_options_menu(config: &Config) -> Menu {
     );
     player_sub.check_item(CUSTOM_PLAYER, current_player == "Custom");
     options_menu.append_submenu(player_sub, "Media Player to &Use", "");
+    // Spec 0008: the built-in engine choice, a radio
+    // submenu of its own (it is not one of the media_player
+    // choices above). The saved preference is what is
+    // checked; on platforms where this slice does not
+    // offer MPV the item is shown but disabled, so the
+    // setting reads as unavailable there.
+    let engine_sub = Menu::builder().build();
+    let current_backend = config.player_backend();
+    for (offset, backend, label) in [
+        (0, PlayerBackend::Vlc, "VLC (default)"),
+        (1, PlayerBackend::Mpv, "MPV (experimental)"),
+    ] {
+        let id = ENGINE_RADIO_BASE + offset;
+        menu_add(&engine_sub, id, label, "", ItemKind::Radio);
+        engine_sub.check_item(id, backend == current_backend);
+    }
+    if !iptv_mpv::platform_supported() {
+        engine_sub.enable_item(ENGINE_RADIO_BASE + 1, false);
+    }
+    options_menu.append_submenu(engine_sub, "Built-in Playback &Engine", "");
     menu_add(
         &options_menu,
         PREFERRED_AUDIO,
@@ -10042,6 +10105,30 @@ fn menu_radio_action(id: i32, wiring: &Wiring, status: Status) -> bool {
         if let Some(name) = PLAYER_LABELS.get(index) {
             persist.set_and_save("media_player", serde_json::json!(name));
             status.set_label(&trf("Media player set to {name}.", &[("name", name)]));
+        }
+        return true;
+    }
+    if (ENGINE_RADIO_BASE..ENGINE_RADIO_BASE + 2).contains(&id) {
+        // Spec 0008: the built-in engine preference. It
+        // applies to the next accepted playback only;
+        // nothing playing now is reloaded. A failed save
+        // keeps the old value (set_and_save_checked
+        // reverts it) and says so.
+        let backend = if id == ENGINE_RADIO_BASE {
+            PlayerBackend::Vlc
+        } else {
+            PlayerBackend::Mpv
+        };
+        if persist.set_and_save_checked(
+            "internal_player_backend",
+            serde_json::json!(backend.as_str()),
+        ) {
+            status.set_label(&trf(
+                "Built-in playback engine set to {name}. It applies to the next playback.",
+                &[("name", backend.display_name())],
+            ));
+        } else {
+            status.set_label(&tr("Could not save the built-in playback engine setting."));
         }
         return true;
     }
@@ -12884,16 +12971,23 @@ fn spawn_vlc_ops() -> std::sync::mpsc::Sender<VlcOp> {
 /// thread. Any clone still queued inside an op drops with that
 /// op on the worker thread.
 fn release_engine_off_thread(player: &Rc<RefCell<PlayerState>>) {
-    let (vlc, ops) = {
+    let (vlc, ops, mpv, mpv_ops) = {
         let mut state = player.borrow_mut();
-        (state.vlc.take(), state.vlc_ops.take())
+        (
+            state.vlc.take(),
+            state.vlc_ops.take(),
+            state.mpv.take(),
+            state.mpv_ops.take(),
+        )
     };
-    if vlc.is_none() && ops.is_none() {
+    if vlc.is_none() && ops.is_none() && mpv.is_none() && mpv_ops.is_none() {
         return;
     }
     std::thread::spawn(move || {
         drop(ops);
+        drop(mpv_ops);
         drop(vlc);
+        drop(mpv);
     });
 }
 
@@ -12911,10 +13005,13 @@ fn spawn_vlc_loader() -> std::sync::mpsc::Receiver<Result<iptv_vlc::VlcEngine, S
 fn preload_vlc_engine(player: &Rc<RefCell<PlayerState>>, persist: &Persist) {
     let built_in = {
         let config = persist.config.borrow();
-        player_choice(
-            &config.string_or("media_player", "Built-in Player"),
-            &config.string_or("custom_player_path", ""),
-        ) == PlayerChoice::BuiltIn
+        // Spec 0008: an unselected engine is never warmed
+        // (and an unselected libmpv is never loaded).
+        config.player_backend() == PlayerBackend::Vlc
+            && player_choice(
+                &config.string_or("media_player", "Built-in Player"),
+                &config.string_or("custom_player_path", ""),
+            ) == PlayerChoice::BuiltIn
     };
     if built_in {
         player.borrow_mut().vlc_loader = Some(spawn_vlc_loader());
@@ -13093,6 +13190,206 @@ fn deliver_vlc_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status
         store_session_action(player, persist, status, action);
     }
 }
+/// One MPV transport operation (spec 0008), the `VlcOp` twin:
+/// loads and stops are serialized on one worker so a stop can
+/// never overtake the load it cancels, and the native calls
+/// stay off the UI thread. A load carries the engine when one
+/// exists; the worker creates it on the first load (creation
+/// can block on library loading) and hands it back in the
+/// reply for the state to adopt.
+enum MpvOp {
+    Load {
+        engine: Option<iptv_mpv::MpvEngine>,
+        url: String,
+        headers: iptv_core::playback::StreamHeaders,
+        reply: MpvLoadReply,
+    },
+    Stop {
+        engine: iptv_mpv::MpvEngine,
+        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    },
+}
+
+fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
+    let (sender, receiver) = std::sync::mpsc::channel::<MpvOp>();
+    std::thread::spawn(move || {
+        while let Ok(op) = receiver.recv() {
+            match op {
+                MpvOp::Load {
+                    engine,
+                    url,
+                    headers,
+                    reply,
+                } => {
+                    let result = match engine {
+                        Some(engine) => engine.play_url(&url, &headers).map(|()| None),
+                        None => match iptv_mpv::MpvEngine::new() {
+                            Ok(engine) => engine.play_url(&url, &headers).map(|()| Some(engine)),
+                            Err(error) => Err(error),
+                        },
+                    };
+                    if let Ok(mut guard) = reply.lock() {
+                        *guard = Some(result);
+                    }
+                }
+                MpvOp::Stop { engine, done } => {
+                    engine.stop();
+                    done.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        }
+    });
+    sender
+}
+
+/// Queue an MPV load on the ops worker. False when the worker
+/// is gone; the caller turns that into a session error — there
+/// is no fallback engine behind MPV (spec 0008).
+fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> bool {
+    let (engine, sender, generation) = {
+        let mut state = player.borrow_mut();
+        let sender = state.mpv_ops.get_or_insert_with(spawn_mpv_ops).clone();
+        (state.mpv.clone(), sender, state.session.generation())
+    };
+    let reply: MpvLoadReply = std::sync::Arc::new(std::sync::Mutex::new(None));
+    player.borrow_mut().mpv_load_reply = Some((generation, std::sync::Arc::clone(&reply)));
+    let sent = sender
+        .send(MpvOp::Load {
+            engine,
+            url: request.url.clone(),
+            headers: request.headers.clone(),
+            reply,
+        })
+        .is_ok();
+    if !sent {
+        player.borrow_mut().mpv_load_reply = None;
+    }
+    sent
+}
+
+/// Queue an MPV stop on the ops worker, ordered after any load
+/// already queued (the `queue_vlc_stop` twin).
+fn queue_mpv_stop(player: &Rc<RefCell<PlayerState>>) {
+    let (engine, sender, done) = {
+        let mut state = player.borrow_mut();
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        state.mpv_stop_done = Some(std::sync::Arc::clone(&done));
+        (state.mpv.clone(), state.mpv_ops.clone(), done)
+    };
+    if let (Some(engine), Some(sender)) = (engine, sender) {
+        let _ = sender.send(MpvOp::Stop { engine, done });
+    }
+}
+
+/// Whether the player's MPV stop is still executing on the ops
+/// worker — while it is, the stopped session's provider
+/// connection is not released yet (the `vlc_stop_pending`
+/// twin).
+fn mpv_stop_pending(state: &PlayerState) -> bool {
+    state
+        .mpv_stop_done
+        .as_ref()
+        .is_some_and(|done| !done.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Deliver a finished MPV worker load: a superseded result is
+/// dropped; a success adopts the engine the worker created; a
+/// failure never falls back to another engine (spec 0008) — a
+/// terminal failure (no usable libmpv) ends the session with
+/// the reason on the status line, and a native load refusal
+/// feeds the session's ordinary recovery.
+fn deliver_mpv_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
+    let ready = {
+        let state = player.borrow();
+        state
+            .mpv_load_reply
+            .as_ref()
+            .and_then(|(generation, slot)| {
+                slot.lock()
+                    .ok()
+                    .and_then(|mut guard| guard.take().map(|result| (*generation, result)))
+            })
+    };
+    let Some((generation, result)) = ready else {
+        return;
+    };
+    player.borrow_mut().mpv_load_reply = None;
+    if player.borrow().session.generation() != generation {
+        return; // superseded or stopped while loading
+    }
+    match result {
+        Ok(created) => {
+            if let Some(engine) = created {
+                player.borrow_mut().mpv = Some(engine);
+            }
+        }
+        Err(error) => {
+            let message = error.message();
+            let mut state = player.borrow_mut();
+            state.mpv_active = false;
+            if error.is_terminal() {
+                // Nothing can play this request: end the
+                // session outright (no recovery retries against
+                // a missing library) and say why, with the way
+                // back to the standard engine.
+                state.session.stop();
+                drop(state);
+                player_status(
+                    status,
+                    persist,
+                    &format!(
+                        "{message} Choose VLC under Options, Built-in Playback Engine, to use the standard player."
+                    ),
+                    1,
+                );
+            } else {
+                let action = state
+                    .session
+                    .on_event(EngineEvent::Error(message), now_ms());
+                drop(state);
+                store_session_action(player, persist, status, action);
+            }
+        }
+    }
+}
+
+/// Route one accepted load to the MPV engine (spec 0008): the
+/// VLC engine's active flag is cleared and the basic player is
+/// stopped, so no later control can land on an inactive engine,
+/// and the load queues on the MPV ops worker.
+fn dispatch_mpv_load(
+    player: &Rc<RefCell<PlayerState>>,
+    persist: &Persist,
+    status: Status,
+    load: &PlaybackRequest,
+) {
+    let was_vlc_active = {
+        let mut state = player.borrow_mut();
+        let was_vlc_active = state.vlc_active;
+        state.vlc_active = false;
+        state.engine = ActiveEngine::Mpv;
+        state.mpv_active = true;
+        state.play_started_ms = now_ms();
+        if let Some(win) = &state.window {
+            win.media.stop();
+        }
+        was_vlc_active
+    };
+    if was_vlc_active {
+        queue_vlc_stop(player);
+    }
+    if !queue_mpv_load(player, load) {
+        let mut state = player.borrow_mut();
+        state.mpv_active = false;
+        let action = state.session.on_event(
+            EngineEvent::Error("The MPV engine worker is not running.".to_string()),
+            now_ms(),
+        );
+        drop(state);
+        store_session_action(player, persist, status, action);
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 #[allow(clippy::float_cmp)] // the rate only ever holds one of the chooser's exact constants
 fn play_builtin(
@@ -13104,7 +13401,12 @@ fn play_builtin(
 ) {
     ensure_player_window(player, persist, status);
     player.borrow_mut().last_played_url.clone_from(&request.url);
-    {
+    // Spec 0008: the saved engine choice routes the whole
+    // play. An MPV play never waits for libVLC to settle
+    // and never parks in pending_play; the libVLC path
+    // below is unchanged.
+    let backend = persist.config.borrow().player_backend();
+    if backend == PlayerBackend::Vlc {
         let mut state = player.borrow_mut();
         if !vlc_engine_settled(&mut state) {
             // libVLC is still starting: subtitle_tick runs this
@@ -13242,40 +13544,46 @@ fn play_builtin(
     };
     if let EngineAction::Load(load) = action {
         state.vlc_active = false;
-        if let Some(engine) = &state.vlc {
-            // Python's hidden play detaches the window, so libVLC
-            // cannot open a video window of its own.
-            engine.set_window_handle(if state.video_visible {
-                win.media.get_handle() as usize
-            } else {
-                0
-            });
-        }
-        let options = vlc_media_options(&state, load.live, false, load.resume_ms);
-        let has_vlc = state.vlc.is_some();
-        drop(state);
-        // The load runs on the ops worker (P18); its result is
-        // delivered by deliver_vlc_load, which falls back to
-        // the basic player if the full player refuses.
-        let via_vlc = has_vlc && queue_vlc_load(player, &load, options, false);
-        state = player.borrow_mut();
-        state.engine = if via_vlc {
-            ActiveEngine::Vlc
-        } else {
-            ActiveEngine::Fallback
-        };
-        if via_vlc {
-            state.vlc_active = true;
-            state.vlc_tracks_ready = false;
-            state.play_started_ms = now_ms();
-            state.watchdog.reset();
+        if backend == PlayerBackend::Mpv {
             drop(state);
-            apply_saved_audio_device(player, persist);
+            dispatch_mpv_load(player, persist, status, &load);
             state = player.borrow_mut();
-        }
-        if !via_vlc {
-            win.media.load_uri(&load.url);
-            win.media.play();
+        } else {
+            if let Some(engine) = &state.vlc {
+                // Python's hidden play detaches the window, so libVLC
+                // cannot open a video window of its own.
+                engine.set_window_handle(if state.video_visible {
+                    win.media.get_handle() as usize
+                } else {
+                    0
+                });
+            }
+            let options = vlc_media_options(&state, load.live, false, load.resume_ms);
+            let has_vlc = state.vlc.is_some();
+            drop(state);
+            // The load runs on the ops worker (P18); its result is
+            // delivered by deliver_vlc_load, which falls back to
+            // the basic player if the full player refuses.
+            let via_vlc = has_vlc && queue_vlc_load(player, &load, options, false);
+            state = player.borrow_mut();
+            state.engine = if via_vlc {
+                ActiveEngine::Vlc
+            } else {
+                ActiveEngine::Fallback
+            };
+            if via_vlc {
+                state.vlc_active = true;
+                state.vlc_tracks_ready = false;
+                state.play_started_ms = now_ms();
+                state.watchdog.reset();
+                drop(state);
+                apply_saved_audio_device(player, persist);
+                state = player.borrow_mut();
+            }
+            if !via_vlc {
+                win.media.load_uri(&load.url);
+                win.media.play();
+            }
         }
     }
     win.frame
@@ -13288,7 +13596,7 @@ fn play_builtin(
         win.frame.show(true);
     }
     player_status(status, persist, &state.session.announcement(), 2);
-    if !state.vlc_active {
+    if !state.vlc_active && state.engine != ActiveEngine::Mpv {
         if let Some(error) = &state.vlc_error {
             status.set_label(&trf(
                 "libVLC is not available ({error}); basic player in use, many streams will not play.",
@@ -13344,7 +13652,11 @@ fn apply_engine_to_playback_menu(player: &Rc<RefCell<PlayerState>>) {
             menu_add(
                 &menu,
                 PM_NO_TRACKS,
-                "Audio tracks are not available with the basic player",
+                if engine == ActiveEngine::Mpv {
+                    "Audio tracks are not available with the MPV engine yet"
+                } else {
+                    "Audio tracks are not available with the basic player"
+                },
                 "",
                 ItemKind::Normal,
             );
@@ -13405,6 +13717,7 @@ fn store_session_action(
 /// report in the status details.
 fn settle_session(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
     let mut stop_vlc = false;
+    let mut stop_mpv = false;
     let lost_report = {
         let mut state = player.borrow_mut();
         state.pending_reconnect = None;
@@ -13413,6 +13726,10 @@ fn settle_session(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
             stop_vlc = true;
             state.vlc_active = false;
         }
+        if state.mpv_active {
+            stop_mpv = true;
+            state.mpv_active = false;
+        }
         if let Some(win) = &state.window {
             win.media.stop();
         }
@@ -13420,6 +13737,9 @@ fn settle_session(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
     };
     if stop_vlc {
         queue_vlc_stop(player);
+    }
+    if stop_mpv {
+        queue_mpv_stop(player);
     }
     if let Some(report) = lost_report {
         // N23: Python's give-up — "Stream lost" on the status
@@ -13464,6 +13784,23 @@ fn engine_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> 
             // N23: the status line's buffer figure is the
             // cache this load actually carries.
             state.status_buffer_seconds = f64::from(cache_ms) / 1000.0;
+        }
+        queued
+    } else if player.borrow().engine == ActiveEngine::Mpv {
+        // Spec 0008: a retry or rollover load goes back to
+        // the MPV engine that owns the session. A refused
+        // queue is a plain failure — never a reroute to
+        // the basic player.
+        let queued = queue_mpv_load(player, request);
+        if queued {
+            let mut state = player.borrow_mut();
+            state.mpv_active = true;
+            state.play_started_ms = now_ms();
+            state.status_buffer_seconds = f64::from(state.cache_plan.cache_ms(
+                request.live,
+                true,
+                state.reconnect_rollover,
+            )) / 1000.0;
         }
         queued
     } else {
@@ -14805,6 +15142,7 @@ fn player_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     flush_channel_volume(player, persist, false);
     drain_fullscreen_layout(player);
     deliver_vlc_load(player, persist, status);
+    deliver_mpv_load(player, persist, status);
     deliver_buffer_pending(player, persist, status);
     poll_buffer(player, persist, status);
     checkpoint_resume(player, persist, status, false);
@@ -14812,6 +15150,7 @@ fn player_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     speak_subtitle_cue(player, persist, status);
     drive_speech_watchdog(player, persist, status);
     poll_vlc_state(player, persist, status);
+    poll_mpv_state(player, persist, status);
     poll_fallback_state(player, persist, status);
     drive_session(player, persist, status);
     drive_sleep_timer(player, persist, status);
@@ -15091,6 +15430,17 @@ fn toggle_pause_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, stat
                 _ => {}
             }
         }
+    } else if state.mpv_active {
+        // Spec 0008: pause is an absolute state under MPV,
+        // never a toggle against possibly stale native
+        // state.
+        if let Some(engine) = &state.mpv {
+            match session_state {
+                SessionState::Paused => engine.set_paused(true),
+                SessionState::Playing => engine.set_paused(false),
+                _ => {}
+            }
+        }
     } else if let Some(win) = &state.window {
         match session_state {
             SessionState::Paused => {
@@ -15127,12 +15477,17 @@ fn stop_engines_keep_window(player: &Rc<RefCell<PlayerState>>) {
     state.session.stop();
     let stop_vlc = state.vlc_active;
     state.vlc_active = false;
+    let stop_mpv = state.mpv_active;
+    state.mpv_active = false;
     if let Some(win) = &state.window {
         win.media.stop();
     }
     drop(state);
     if stop_vlc {
         queue_vlc_stop(player);
+    }
+    if stop_mpv {
+        queue_mpv_stop(player);
     }
 }
 
@@ -16247,6 +16602,8 @@ fn player_stop(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     state.session.stop();
     let stop_vlc = state.vlc_active;
     state.vlc_active = false;
+    let stop_mpv = state.mpv_active;
+    state.mpv_active = false;
     if let Some(win) = &state.window {
         win.media.stop();
         win.subtitle_label.set_label("");
@@ -16255,6 +16612,9 @@ fn player_stop(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     drop(state);
     if stop_vlc {
         queue_vlc_stop(player);
+    }
+    if stop_mpv {
+        queue_mpv_stop(player);
     }
     player_status(status, persist, "Stopped.", 2);
 }
@@ -16278,6 +16638,13 @@ fn reset_subtitle_history(state: &mut PlayerState) {
 }
 
 fn player_seek_to(player: &Rc<RefCell<PlayerState>>, target_ms: i64) {
+    // Spec 0008: under MPV a seek must never land on the
+    // idle basic player; the MPV engine applies the resume
+    // position itself at load, and interactive seeking is
+    // a later slice.
+    if player.borrow().mpv_active {
+        return;
+    }
     let mut state = player.borrow_mut();
     // A seek discards the cue being spoken: stale words from the
     // old position never finish (issue #131). M2: the whole
@@ -16350,6 +16717,14 @@ fn seek_media_inner(
         _ => position,
     };
     let destination = target_position(origin, length, delta, target).map_err(|error| tr(&error))?;
+    if state.mpv_active {
+        // Spec 0008: the interactive seek controls are not
+        // wired through the MPV engine in this slice (the
+        // resume position still applies at load). Say so
+        // instead of seeking the idle basic player in its
+        // place.
+        return Err(tr("Seeking is not available with the MPV engine yet."));
+    }
     if state.vlc_active {
         if !state
             .vlc
@@ -16863,6 +17238,13 @@ fn player_set_volume(player: &Rc<RefCell<PlayerState>>, percent: i32) {
                 engine.set_mute(true);
             }
         }
+    } else if state.mpv_active {
+        if let Some(engine) = &state.mpv {
+            engine.set_volume(percent);
+            if muted {
+                engine.set_mute(true);
+            }
+        }
     } else if let Some(win) = &state.window {
         // The wx fallback player takes 0.0–1.0 and cannot boost; the libVLC
         // engine above takes the full 0–200 percent.
@@ -16916,6 +17298,12 @@ fn player_set_mute(player: &Rc<RefCell<PlayerState>>, muted: bool) -> bool {
     let mut state = player.borrow_mut();
     if state.vlc_active {
         if let Some(engine) = &mut state.vlc {
+            return engine.set_mute(muted);
+        }
+        return false;
+    }
+    if state.mpv_active {
+        if let Some(engine) = &state.mpv {
             return engine.set_mute(muted);
         }
         return false;
@@ -17245,6 +17633,105 @@ fn poll_vlc_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
     }
 }
 
+/// Poll the MPV engine on the player tick (spec 0008), the
+/// `poll_vlc_state` twin minus the VLC-only surfaces (track
+/// publication, subtitle timing, the freeze watchdog, the
+/// recording-queue failure case): the session hears Playing
+/// only on the engine's own restart confirmation, and live
+/// history is recorded only on that confirmation — the same
+/// rule as the other engines. An MPV failure recovers through
+/// the session exactly like a VLC one; it never re-routes to
+/// another engine.
+fn poll_mpv_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
+    let mut confirm_history = false;
+    {
+        let mut state = player.borrow_mut();
+        if !state.mpv_active {
+            return;
+        }
+        let Some(engine) = state.mpv.clone() else {
+            return;
+        };
+        match engine.state() {
+            iptv_mpv::MpvState::Playing => {
+                state.session.note_buffering(false, now_ms());
+                if !matches!(
+                    state.session.state(),
+                    SessionState::Playing | SessionState::Paused
+                ) {
+                    state.session.on_event(EngineEvent::Started, now_ms());
+                    if let Some(win) = &state.window {
+                        win.frame
+                            .set_title(&format!("{} — Player", state.session.announcement()));
+                    }
+                    player_status(status, persist, &state.session.announcement(), 2);
+                    confirm_history = true;
+                }
+                queue_confirm_started(&state);
+                if let Some(ms) = state.pending_resume_ms.take() {
+                    engine.set_position_ms(ms);
+                }
+                // The window's volume and mute re-apply at the
+                // first Playing of each load, as under VLC (M1).
+                if confirm_history {
+                    let volume = state
+                        .window
+                        .as_ref()
+                        .map_or(100, |win| win.volume.get_value());
+                    engine.set_volume(volume);
+                    if state.muted {
+                        engine.set_mute(true);
+                    }
+                }
+            }
+            iptv_mpv::MpvState::Buffering => {
+                state.session.note_buffering(true, now_ms());
+            }
+            iptv_mpv::MpvState::Stopped => {
+                let action = state.session.on_event(EngineEvent::Stopped, now_ms());
+                if matches!(action, EngineAction::None) {
+                    return;
+                }
+                state.mpv_active = false;
+                drop(state);
+                store_session_action(player, persist, status, action);
+                let state = player.borrow();
+                player_status(status, persist, &state.session.announcement(), 2);
+                return;
+            }
+            iptv_mpv::MpvState::Ended | iptv_mpv::MpvState::Error => {
+                let ended = engine.state() == iptv_mpv::MpvState::Ended;
+                if let Some(action) = rollover_action(&mut state) {
+                    state.mpv_active = false;
+                    drop(state);
+                    store_session_action(player, persist, status, action);
+                    let state = player.borrow();
+                    player_status(status, persist, &state.session.announcement(), 2);
+                    return;
+                }
+                let (position, length) = (engine.time_pos_ms(), engine.duration_ms());
+                let near_end = length > 0 && position >= length - 1500;
+                let event = if ended || near_end {
+                    EngineEvent::Ended
+                } else {
+                    EngineEvent::Stalled
+                };
+                let action = state.session.on_event(event, now_ms());
+                state.mpv_active = false;
+                drop(state);
+                store_session_action(player, persist, status, action);
+                let state = player.borrow();
+                player_status(status, persist, &state.session.announcement(), 2);
+                return;
+            }
+            _ => {}
+        }
+    }
+    if confirm_history {
+        record_history_once(player, persist);
+    }
+}
+
 /// Poll the basic player (`MediaCtrl`) on the 1 s tick, mirroring
 /// `poll_vlc_state` for the fallback engine (issue #129): the
 /// session hears Playing only on the control's own confirmation,
@@ -17264,7 +17751,7 @@ fn poll_fallback_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, sta
     }
     let act = {
         let mut state = player.borrow_mut();
-        if state.vlc_active || state.session.current().is_none() {
+        if state.vlc_active || state.mpv_active || state.session.current().is_none() {
             return;
         }
         let Some(win) = state.window.clone() else {
@@ -19595,6 +20082,7 @@ fn subtitle_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: S
     drain_fullscreen_layout(player);
     run_pending_play(player, persist, status);
     deliver_vlc_load(player, persist, status);
+    deliver_mpv_load(player, persist, status);
     deliver_subtitles(player, persist, status);
     deliver_embedded_listing(player, persist, status);
     deliver_embedded_cues(player, persist, status);
@@ -19707,6 +20195,11 @@ fn update_subtitle_label(player: &Rc<RefCell<PlayerState>>) {
 /// (position, length) in ms from the active engine: libVLC when
 /// it is driving this playback, else the `MediaCtrl`.
 fn position_length(state: &PlayerState) -> (i64, i64) {
+    if state.mpv_active {
+        if let Some(engine) = &state.mpv {
+            return (engine.time_pos_ms(), engine.duration_ms());
+        }
+    }
     if state.vlc_active {
         if let Some(engine) = &state.vlc {
             return (engine.time(), engine.length());
@@ -32879,6 +33372,7 @@ mod tests {
         // radio ranges `menu_radio_action` and the recording
         // format arm claim.
         let player = PLAYER_RADIO_BASE..PLAYER_RADIO_BASE + 32;
+        let engine = ENGINE_RADIO_BASE..ENGINE_RADIO_BASE + 2;
         let language = LANGUAGE_BASE..LANGUAGE_BASE + 15;
         let announce = ANNOUNCE_BASE..ANNOUNCE_BASE + 4;
         let events = ANNOUNCE_EVENT_BASE..ANNOUNCE_EVENT_BASE + 3;
@@ -32895,13 +33389,14 @@ mod tests {
             ASSIGN_GUIDE,
         ] {
             assert!(!player.contains(&id), "{id} in player radio range");
+            assert!(!engine.contains(&id), "{id} in engine radio range");
             assert!(!language.contains(&id), "{id} in language range");
             assert!(!announce.contains(&id), "{id} in announce range");
             assert!(!events.contains(&id), "{id} in announce-event range");
             assert!(!formats.contains(&id), "{id} in recording-format range");
         }
         // The ranges themselves must not overlap each other.
-        let ranges = [player, language, announce, events];
+        let ranges = [player, language, announce, events, engine];
         for (i, left) in ranges.iter().enumerate() {
             for right in &ranges[i + 1..] {
                 assert!(
