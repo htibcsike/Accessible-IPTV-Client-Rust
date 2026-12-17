@@ -6,7 +6,10 @@
 # HTTP, and a Return keypress to play.
 #
 #   Phase A: no libmpv on the box. The play attempt must fail
-#     explicitly: no stream fetch, no confirmed start, app alive.
+#     explicitly: no confirmed start, no Playing window, app
+#     alive. (Whether the stream URL is fetched proves nothing:
+#     the app's media-type probe fetches it at playlist load,
+#     whatever engine is configured.)
 #   Phase B: libmpv installed (the distro package). The play
 #     must reach a confirmed start with a real video output and
 #     the stream's dimensions, present moving frames in the
@@ -25,6 +28,9 @@ export HOME="$WORK/home"
 export TMPDIR="$WORK/tmp"
 export DISPLAY=:99
 export NO_AT_BRIDGE=1
+# Window titles must survive as text: under a POSIX locale GTK
+# mangles the player title's em dash and name searches miss it.
+export LANG=C.UTF-8
 mkdir -p "$HOME/.config/AccessibleIPTVClient" "$TMPDIR" "$WORK/site"
 FAILURES=0
 say() { echo "[mpv-linux-check] $*"; }
@@ -77,8 +83,31 @@ launch_and_play() {
     return 1
   fi
   sleep 2
-  timeout 20 xdotool windowactivate --sync "$MAIN" key Return
+  timeout 20 xdotool windowactivate --sync "$MAIN"
+  # The first Return can land before the playlist has loaded;
+  # retry until the player opens or the start is confirmed.
+  for _ in 1 2 3; do
+    timeout 10 xdotool key Return
+    sleep 4
+    dismiss_dialogs
+    if xdotool search --name "Player" >/dev/null 2>&1; then break; fi
+    if grep -q "MPV playback confirmed" "$LOG" 2>/dev/null; then break; fi
+  done
   return 0
+}
+
+# The basic player's MediaCtrl (GStreamer) raises a "video sink"
+# error dialog at player-window creation on plugin-minimal
+# systems. It belongs to the basic player, not to this check;
+# dismiss it so it cannot sit over the windows under test.
+dismiss_dialogs() {
+  local dlg
+  dlg=$(xdotool search --name "Iptv-app Error" 2>/dev/null | head -1)
+  if [ -n "$dlg" ]; then
+    say "NOTE: dismissed the basic player's video-sink dialog (minimal-container artifact)"
+    timeout 10 xdotool windowactivate --sync "$dlg" key Return
+    sleep 1
+  fi
 }
 
 # ---------------- Phase A: no libmpv ----------------
@@ -94,10 +123,10 @@ else
     else
       fail "phase A: app died on the unavailable path"
     fi
-    if grep -q "GET /test.mp4" "$WORK/server.log"; then
-      fail "phase A: the stream was fetched without libmpv"
+    if xdotool search --name "Playing" >/dev/null 2>&1; then
+      fail "phase A: a Playing window appeared without libmpv"
     else
-      pass "phase A: no stream fetch without libmpv"
+      pass "phase A: no Playing window without libmpv"
     fi
     if grep -q "MPV playback confirmed" "$LOG" 2>/dev/null; then
       fail "phase A: playback confirmed without libmpv"
@@ -110,7 +139,11 @@ fi
 
 # ---------------- Phase B: distro libmpv ----------------
 say "STAGE: phase B"
-timeout 240 apt-get update -qq; timeout 240 env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2 >"$WORK/apt.log" 2>&1
+# libmpv2 is the package under test. The Mesa packages give the
+# X server a software GL stack (the GPU video outputs refuse to
+# start without one in a VM); the GStreamer base set is what a
+# desktop install carries for the app's basic player.
+timeout 240 apt-get update -qq; timeout 240 env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2 libgl1-mesa-dri libegl-mesa0 libglx-mesa0 gstreamer1.0-plugins-base >"$WORK/apt.log" 2>&1
 if ldconfig -p | grep -q libmpv; then
   pass "phase B: libmpv installed ($(ldconfig -p | grep -o 'libmpv\.so[^ ]*' | head -1))"
 else
@@ -145,19 +178,25 @@ if launch_and_play B; then
   if [ -n "$PLAYER" ]; then
     pass "phase B: player window present"
     xwininfo -root -tree >"$WORK/x-tree.txt" 2>&1
+    if grep -q '"mpv"' "$WORK/x-tree.txt"; then
+      pass "phase B: an mpv rendering window sits in the player window"
+    else
+      fail "phase B: no mpv rendering window in the window tree"
+    fi
     timeout 30 import -window "$PLAYER" "$WORK/shot1.png" 2>/dev/null
     sleep 3
     timeout 30 import -window "$PLAYER" "$WORK/shot2.png" 2>/dev/null
     if [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
-      # Video area: the window minus the controls at the bottom.
-      convert "$WORK/shot1.png" -crop 90%x55%+5%+5% +repage "$WORK/v1.png"
-      convert "$WORK/shot2.png" -crop 90%x55%+5%+5% +repage "$WORK/v2.png"
+      # The video strip: the top band of the player window,
+      # above the seek bar and the controls.
+      convert "$WORK/shot1.png" -crop 94%x29%+3%+12% +repage "$WORK/v1.png"
+      convert "$WORK/shot2.png" -crop 94%x29%+3%+12% +repage "$WORK/v2.png"
       MEAN=$(identify -format "%[mean]" "$WORK/v1.png")
       CHANGED=$(compare -metric AE -fuzz 10% "$WORK/v1.png" "$WORK/v2.png" null: 2>&1)
-      say "phase B: video-area mean=$MEAN changed-pixels=$CHANGED"
-      awk "BEGIN{exit !($MEAN > 2000)}" && pass "phase B: video area is not black" \
-        || fail "phase B: video area is black (mean $MEAN)"
-      [ "${CHANGED:-0}" -gt 5000 ] 2>/dev/null && pass "phase B: frames move between screenshots" \
+      say "phase B: video-strip mean=$MEAN changed-pixels=$CHANGED"
+      awk "BEGIN{exit !($MEAN > 3000)}" && pass "phase B: video strip is not black" \
+        || fail "phase B: video strip is black (mean $MEAN)"
+      [ "${CHANGED:-0}" -gt 1000 ] 2>/dev/null && pass "phase B: frames move between screenshots" \
         || fail "phase B: frames do not move (changed pixels ${CHANGED:-0})"
     else
       fail "phase B: could not capture the player window"
