@@ -13286,7 +13286,11 @@ fn mpv_surface_kind(state: &PlayerState) -> MpvSurfaceKind {
 /// embedding, the media control for everything else (Windows
 /// embedding and audio-only plays keep today's arrangement).
 fn show_mpv_surface(win: &PlayerWindow, kind: MpvSurfaceKind) {
-    let panel_wanted = matches!(kind, MpvSurfaceKind::CanvasWindow | MpvSurfaceKind::Render);
+    // Only the render-API surface swaps the panel in. The X11
+    // canvas kind embeds into the media control's own native
+    // window (a plain wx panel has no X window of its own under
+    // wxGTK), so the media control stays visible for it.
+    let panel_wanted = matches!(kind, MpvSurfaceKind::Render);
     if panel_wanted {
         win.media.hide();
         win.mpv_panel.show(true);
@@ -13304,9 +13308,11 @@ fn show_mpv_surface(win: &PlayerWindow, kind: MpvSurfaceKind) {
 /// for the Windows slice.
 fn mpv_surface_for(win: &PlayerWindow, kind: MpvSurfaceKind) -> iptv_mpv::MpvSurface {
     let handle = match kind {
-        MpvSurfaceKind::Audio => 0,
+        // The canvas kind also lands here with a zero handle:
+        // queue_mpv_load resolves it itself (it needs the
+        // failure, not a silent audio-only degrade).
+        MpvSurfaceKind::Audio | MpvSurfaceKind::CanvasWindow => 0,
         MpvSurfaceKind::MediaWindow => win.media.get_handle() as usize,
-        MpvSurfaceKind::CanvasWindow => win.mpv_panel.get_handle() as usize,
         MpvSurfaceKind::Render => return iptv_mpv::MpvSurface::Render,
     };
     if handle == 0 {
@@ -13316,11 +13322,36 @@ fn mpv_surface_for(win: &PlayerWindow, kind: MpvSurfaceKind) -> iptv_mpv::MpvSur
     }
 }
 
+/// The X11 embed surface for the video panel, resolved here
+/// on the UI thread: GTK is single-threaded, so the widget →
+/// X11 window resolution cannot happen on the ops worker
+/// where the engine is created. A failure is a real surface
+/// failure (unrealizable widget, or the session is not X11
+/// after all) and fails the load explicitly.
+// The Result is only ever an Err on Linux; elsewhere the wrap
+// looks unnecessary to clippy, but the signature must not
+// change with the target.
+#[allow(clippy::unnecessary_wraps)]
+fn canvas_window_surface(win: &PlayerWindow) -> Result<iptv_mpv::MpvSurface, String> {
+    #[cfg(target_os = "linux")]
+    {
+        match iptv_mpv::x11_window_id(win.media.get_handle() as usize) {
+            Some(xid) => Ok(iptv_mpv::MpvSurface::Window(xid)),
+            None => Err("The video surface has no X11 window to embed into.".to_string()),
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = win;
+        Ok(iptv_mpv::MpvSurface::AudioOnly)
+    }
+}
+
 /// Queue an MPV load on the ops worker. False when the worker
 /// is gone; the caller turns that into a session error — there
 /// is no fallback engine behind MPV (spec 0008).
 fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> bool {
-    let (engine, surface, sender, generation) = {
+    let (engine, surface, sender, generation, surface_error) = {
         let mut state = player.borrow_mut();
         let sender = state.mpv_ops.get_or_insert_with(spawn_mpv_ops).clone();
         // The surface a load wants, by the VLC path's per-load
@@ -13332,21 +13363,43 @@ fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) 
         // a different surface is not reused — the worker creates
         // a matching one and the load reply adopts it.
         let kind = mpv_surface_kind(&state);
-        let surface = match &state.window {
+        let (surface, surface_error) = match &state.window {
             Some(win) => {
                 show_mpv_surface(win, kind);
-                mpv_surface_for(win, kind)
+                if kind == MpvSurfaceKind::CanvasWindow {
+                    match canvas_window_surface(win) {
+                        Ok(surface) => (surface, None),
+                        Err(message) => (iptv_mpv::MpvSurface::AudioOnly, Some(message)),
+                    }
+                } else {
+                    (mpv_surface_for(win, kind), None)
+                }
             }
-            None => iptv_mpv::MpvSurface::AudioOnly,
+            None => (iptv_mpv::MpvSurface::AudioOnly, None),
         };
         let engine = match &state.mpv {
             Some(engine) if engine.surface() == surface => Some(engine.clone()),
             _ => None,
         };
-        (engine, surface, sender, state.session.generation())
+        (
+            engine,
+            surface,
+            sender,
+            state.session.generation(),
+            surface_error,
+        )
     };
     let reply: MpvLoadReply = std::sync::Arc::new(std::sync::Mutex::new(None));
     player.borrow_mut().mpv_load_reply = Some((generation, std::sync::Arc::clone(&reply)));
+    if let Some(message) = surface_error {
+        // The X11 surface could not be resolved: fail the
+        // load explicitly through the same reply the worker
+        // would have filled, never silently audio-only.
+        if let Ok(mut guard) = reply.lock() {
+            *guard = Some(Err(iptv_mpv::MpvLoadError::Native(message)));
+        }
+        return true;
+    }
     let sent = sender
         .send(MpvOp::Load {
             engine,
@@ -15285,7 +15338,13 @@ fn player_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
 /// renderer writes into the state's pixel buffer, which
 /// becomes the bitmap the panel's paint handler blits.
 fn paint_mpv_frame(player: &Rc<RefCell<PlayerState>>, force: bool) {
-    let mut state = player.borrow_mut();
+    // Reentry happens on GTK: a size event during layout (or a
+    // paint inside a tick) can land here while another player
+    // handler holds the state. The frame timer retries in
+    // 33 ms, so a skipped pass costs nothing.
+    let Ok(mut state) = player.try_borrow_mut() else {
+        return;
+    };
     if !state.mpv_active {
         return;
     }
@@ -15355,7 +15414,9 @@ fn wire_player_events(
     let paint_panel = win.mpv_panel;
     win.mpv_panel.on_paint(move |_| {
         let dc = PaintDC::new(&paint_panel);
-        let state = paint_player.borrow();
+        let Ok(state) = paint_player.try_borrow() else {
+            return;
+        };
         if let Some(bitmap) = &state.mpv_frame {
             dc.draw_bitmap(bitmap, 0, 0, false);
         } else {

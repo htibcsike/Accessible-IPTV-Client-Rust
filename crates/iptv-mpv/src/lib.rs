@@ -277,12 +277,12 @@ pub enum MpvSurface {
     /// No video surface: the video output is the null driver
     /// and no window is ever created.
     AudioOnly,
-    /// `wid` embedding into a native parent window, given as
-    /// the opaque handle the app's toolkit reports: a Windows
-    /// HWND, or under Linux/X11 the GTK widget handle, which
-    /// the engine resolves to the widget's X11 window before
-    /// initializing. Unsupported on macOS (the render API is
-    /// the macOS mechanism) and under Wayland.
+    /// `wid` embedding into a native parent window: a Windows
+    /// HWND, or under Linux/X11 the X11 window id of the app's
+    /// video widget (the app resolves its GTK widget handle
+    /// through [`x11_window_id`] on the UI thread before the
+    /// load). Unsupported on macOS (the render API is the
+    /// macOS mechanism) and under Wayland.
     Window(usize),
     /// The libmpv render API in its software form: libmpv
     /// renders frames into a pixel buffer the app supplies to
@@ -609,6 +609,14 @@ fn init_options(surface: MpvSurface, wid: Option<usize>) -> Vec<(String, String)
         MpvSurface::Window(_) => match wid {
             Some(handle) if handle != 0 => {
                 options.push(("wid".to_string(), handle.to_string()));
+                // The GPU outputs refuse software-rendered GL
+                // contexts (llvmpipe in a VM or a headless X
+                // server) unless software rendering is allowed
+                // explicitly; without this the load falls back
+                // down the VO chain to outputs that do not embed
+                // at all. Hardware setups are unaffected.
+                #[cfg(target_os = "linux")]
+                options.push(("gpu-sw".to_string(), "yes".to_string()));
             }
             _ => options.push(("vo".to_string(), "null".to_string())),
         },
@@ -620,15 +628,11 @@ fn init_options(surface: MpvSurface, wid: Option<usize>) -> Vec<(String, String)
     options
 }
 
-/// Resolve the `wid` value for a window surface, per platform.
-/// Windows takes the HWND as-is. Under Linux/X11 the app's
-/// handle is a GTK widget: its `GdkWindow`'s X11 window id is the
-/// value libmpv wants, resolved through the GTK/GDK libraries
-/// the app already runs on (loaded here, never linked, so a
-/// machine without them just fails the resolution). A widget
-/// whose window is not an X11 window (a Wayland session that
-/// slipped past the app's session check) resolves to `None`.
-/// macOS has no `wid` mechanism at all.
+/// The `wid` value for a window surface: the handle the app
+/// supplies already IS the embed id (a Windows HWND, or a
+/// Linux X11 window id it resolved through [`x11_window_id`]
+/// on the UI thread — GTK calls belong there, not on the
+/// engine's worker thread). macOS has no `wid` mechanism.
 fn resolve_wid(surface: MpvSurface) -> Option<usize> {
     let MpvSurface::Window(handle) = surface else {
         return None;
@@ -636,28 +640,30 @@ fn resolve_wid(surface: MpvSurface) -> Option<usize> {
     if handle == 0 {
         return None;
     }
-    #[cfg(windows)]
-    {
+    if cfg!(any(windows, target_os = "linux")) {
         Some(handle)
-    }
-    #[cfg(target_os = "linux")]
-    {
-        x11_window_id(handle)
-    }
-    #[cfg(not(any(windows, target_os = "linux")))]
-    {
+    } else {
         None
     }
 }
 
 /// The X11 window id of a GTK widget's GdkWindow, or `None`
 /// when the GTK/GDK X11 libraries cannot be loaded, the widget
-/// has no window yet, or the window is not an X11 window. The
-/// GType check runs before the XID call: `gdk_x11_window_get_xid`
-/// on a Wayland window would be a type error, not a clean zero.
+/// cannot be realized, or its window is not an X11 window. The
+/// widget is realized first: a just-shown widget may not own a
+/// window yet, and an unrealized one never does. The GType
+/// check runs before the XID call: `gdk_x11_window_get_xid`
+/// on a Wayland window would be a type error, not a clean
+/// zero. Resolved through the GTK/GDK libraries the app
+/// already runs on (loaded here, never linked, so a machine
+/// without them just fails the resolution).
+///
+/// Call on the UI thread only: GTK is single-threaded, which
+/// is why the engine does not do this itself.
 #[cfg(target_os = "linux")]
-fn x11_window_id(widget: usize) -> Option<usize> {
+pub fn x11_window_id(widget: usize) -> Option<usize> {
     type GtkWidgetGetWindowFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+    type GtkWidgetRealizeFn = unsafe extern "C" fn(*mut c_void);
     type GdkX11WindowGetTypeFn = unsafe extern "C" fn() -> usize;
     type GTypeInstanceIsAFn = unsafe extern "C" fn(*mut c_void, usize) -> c_int;
     type GdkX11WindowGetXidFn = unsafe extern "C" fn(*mut c_void) -> std::ffi::c_ulong;
@@ -665,9 +671,11 @@ fn x11_window_id(widget: usize) -> Option<usize> {
     let gdk = unsafe { Library::new("libgdk-3.so.0") }.ok()?;
     let gobject = unsafe { Library::new("libgobject-2.0.so.0") }.ok()?;
     let get_window = *unsafe { gtk.get::<GtkWidgetGetWindowFn>(b"gtk_widget_get_window") }.ok()?;
+    let realize = *unsafe { gtk.get::<GtkWidgetRealizeFn>(b"gtk_widget_realize") }.ok()?;
     let x11_type = *unsafe { gdk.get::<GdkX11WindowGetTypeFn>(b"gdk_x11_window_get_type") }.ok()?;
-    let is_a = *unsafe { gobject.get::<GTypeInstanceIsAFn>(b"g_type_instance_is_a") }.ok()?;
+    let is_a = *unsafe { gobject.get::<GTypeInstanceIsAFn>(b"g_type_check_instance_is_a") }.ok()?;
     let get_xid = *unsafe { gdk.get::<GdkX11WindowGetXidFn>(b"gdk_x11_window_get_xid") }.ok()?;
+    unsafe { realize(widget as *mut c_void) };
     let window = unsafe { get_window(widget as *mut c_void) };
     if window.is_null() {
         return None;
@@ -855,18 +863,7 @@ impl MpvEngine {
                     .to_string(),
             ));
         }
-        // A nonzero X11 handle that does not resolve is a real
-        // surface failure (wrong session type, unrealized
-        // widget), not a reason to degrade quietly to audio.
         let wid = resolve_wid(surface);
-        if cfg!(target_os = "linux")
-            && matches!(surface, MpvSurface::Window(handle) if handle != 0)
-            && wid.is_none()
-        {
-            return Err(MpvLoadError::Native(
-                "The video surface has no X11 window to embed into.".to_string(),
-            ));
-        }
         let lib = load_library()?;
         let fns = Functions::load(&lib)?;
         let version = unsafe { (fns.client_api_version)() };
@@ -1437,6 +1434,8 @@ mod tests {
         let embedded = init_options(MpvSurface::Window(4242), Some(4242));
         assert!(embedded.iter().any(|(n, v)| n == "wid" && v == "4242"));
         assert!(!embedded.iter().any(|(n, v)| n == "vo" && v == "null"));
+        #[cfg(target_os = "linux")]
+        assert!(embedded.iter().any(|(n, v)| n == "gpu-sw" && v == "yes"));
         // No surface, an unresolved window, and a zero handle
         // are all audio-only: the null driver, never a window.
         for (surface, wid) in [
