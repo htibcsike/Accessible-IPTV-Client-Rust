@@ -1419,3 +1419,13 @@ verification, and the Slice B recorded divergences (minimal HLS
 relay, one-attempt frozen-receiver recovery, speech-only MPV
 observations, cast_is_active refusal sites), carried as
 documented residuals for future field-driven work.
+
+Closure (2026-12-17, validation 0129): Brandon directed the
+parked issue be worked to completion. The checklist was already
+fully covered by Slices A, B and C; current main (post-v0.4.64)
+was re-verified end to end (fmt, Clippy, 686 workspace tests,
+playlist parity gate against 64efe0f, help topics gate) and the
+one defect found, the stale generated macos-release.yml missing
+its FFmpeg steps, was fixed forward. Issue #216 is closed; the
+owner-evidence items stay in the issue #86 lane (ADR 0004) and
+the Slice B divergences above stay documented residuals.

@@ -1,4 +1,7 @@
 # Generated from release.yml (build job): the macOS leg only, for the Forgejo Mac runner.
+# Regenerated 2026-12-17 (issue #216 closure): the FFmpeg install, bundle and
+# verify steps from release.yml were missing here, so this route failed the
+# gates on the RAOP test and shipped a DMG with no bundled FFmpeg.
 # Dispatch with release_tag to attach the macOS build to an existing release.
 name: macOS release
 on:
@@ -29,6 +32,13 @@ jobs:
       run: |
         brew install gettext
         echo "/opt/homebrew/opt/gettext/bin" >> "$GITHUB_PATH"
+    # The RAOP session test (and the app itself) spawns ffmpeg;
+    # install it here too or the gates fail on a missing binary
+    # that every shipped package bundles.
+    - name: Install ffmpeg (macOS)
+      run: |
+        brew install ffmpeg
+        ffmpeg -version | head -1
     - name: Gates
       run: |
         cargo fmt --all --check
@@ -48,6 +58,17 @@ jobs:
         cp -a /tmp/vlcapp/VLC.app/Contents/MacOS/lib/libvlc*.dylib /tmp/vlcapp/VLC.app/Contents/MacOS/lib/libvlccore*.dylib bundle/
         cp -a /tmp/vlcapp/VLC.app/Contents/MacOS/plugins/. bundle/plugins/
         diskutil eject /tmp/vlcapp
+    # Bundle FFmpeg beside the binary (issue #216): recording,
+    # archive downloads, clips and subtitle extraction resolve it
+    # through the iptv-core ffmpeg resolver (beside the executable
+    # first), so a clean install needs no system FFmpeg. Pinned
+    # eugeneware/ffmpeg-static release b6.1.1, SHA-256 pinned below.
+    - name: Bundle FFmpeg (macOS)
+      run: |
+        mkdir -p bundle
+        curl -sL -o bundle/ffmpeg "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64"
+        echo "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584  bundle/ffmpeg" | shasum -a 256 -c
+        chmod +x bundle/ffmpeg
     - name: Package (macOS)
       run: |
         tag="${{ inputs.release_tag }}"
@@ -57,6 +78,15 @@ jobs:
         cp -R docs/help "$stage/docs/help"
         cp -a bundle/. "$stage/"
         diskutil image create from --volumeName "Accessible IPTV Client" --format UDZO "$stage" accessible-iptv-client.dmg
+    # Prove the packaged FFmpeg runs with no system FFmpeg
+    # reachable (issue #216): the copy at the resolver bundled
+    # position is executed with a scrubbed PATH before signing.
+    - name: Verify bundled FFmpeg (macOS)
+      run: |
+        tag="${{ inputs.release_tag }}"
+        stage="accessible-iptv-client-${tag}-macos-arm64"
+        test -x "$stage/ffmpeg"
+        env -i "$stage/ffmpeg" -hide_banner -version | head -1
     - name: Sign the disk image (minisign)
       env:
         MINISIGN_KEY: ${{ secrets.MINISIGN_KEY }}
