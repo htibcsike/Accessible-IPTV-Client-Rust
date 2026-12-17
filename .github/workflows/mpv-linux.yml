@@ -27,7 +27,7 @@ jobs:
             libwebkit2gtk-4.1-dev libsecret-1-dev libnotify-dev libsdl2-dev \
             libjpeg-dev libtiff-dev clang libclang-dev pkg-config gettext \
             libvlc5 libvlccore9 vlc-plugin-base vlc-plugin-video-output ffmpeg \
-            xvfb openbox xdotool imagemagick fonts-dejavu-core python3
+            xvfb openbox xdotool x11-utils imagemagick fonts-dejavu-core python3
           ! pkg-config --exists gstreamer-player-1.0
 
       - uses: actions/checkout@v7

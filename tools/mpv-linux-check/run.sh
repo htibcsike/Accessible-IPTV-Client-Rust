@@ -16,8 +16,9 @@
 #     player window, and stop cleanly.
 #
 # Expects: the app already built at target/release/iptv-app,
-# plus xvfb, openbox, xdotool, imagemagick, ffmpeg and python3
-# on PATH. Runs as root (phase B installs the libmpv package).
+# plus xvfb, openbox, xdotool, x11-utils, imagemagick, ffmpeg
+# and python3 on PATH. Runs as root (phase B installs the
+# libmpv package).
 set -u
 cd "$(dirname "$0")/../.."
 APP="$PWD/target/release/iptv-app"
@@ -190,12 +191,12 @@ if launch_and_play B; then
     if [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
       # The video strip: the top band of the player window,
       # above the seek bar and the controls.
-      timeout 30 convert "$WORK/shot1.png" -crop 94%x29%+3%+12% +repage "$WORK/v1.png"
-      timeout 30 convert "$WORK/shot2.png" -crop 94%x29%+3%+12% +repage "$WORK/v2.png"
+      timeout 30 convert "$WORK/shot1.png" -crop 90%x24%+5%+6% +repage "$WORK/v1.png"
+      timeout 30 convert "$WORK/shot2.png" -crop 90%x24%+5%+6% +repage "$WORK/v2.png"
       MEAN=$(timeout 15 identify -format "%[mean]" "$WORK/v1.png")
       CHANGED=$(timeout 30 compare -metric AE -fuzz 10% "$WORK/v1.png" "$WORK/v2.png" null: 2>&1)
       say "phase B: video-strip mean=$MEAN changed-pixels=$CHANGED"
-      awk "BEGIN{exit !($MEAN > 3000)}" && pass "phase B: video strip is not black" \
+      awk "BEGIN{exit !($MEAN > 5000)}" && pass "phase B: video strip is not black" \
         || fail "phase B: video strip is black (mean $MEAN)"
       [ "${CHANGED:-0}" -gt 1000 ] 2>/dev/null && pass "phase B: frames move between screenshots" \
         || fail "phase B: frames do not move (changed pixels ${CHANGED:-0})"
