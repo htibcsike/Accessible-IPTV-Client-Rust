@@ -7,11 +7,22 @@
 //! libmpv is dlopen'd at first use so its absence never breaks
 //! startup, and it is never bundled: the runtime comes from the
 //! system (a Windows libmpv install, a distro package, Homebrew).
-//! Without a window the engine is audio-only: the video
+//! Without a surface the engine is audio-only: the video
 //! output is the null driver and no window is ever created.
-//! Given a native parent window (Windows `wid` embedding, spec
-//! 0008 section 7.1), libmpv renders video into that surface
-//! while the app keeps owning layout, focus and input.
+//! Video reaches the app's player window three ways, chosen by
+//! the app per platform (spec 0008 section 7.1): `wid`
+//! embedding into a native parent window (Windows HWND; an X11
+//! window under Linux/X11), and the libmpv render API (macOS,
+//! and Linux under Wayland, where `wid` cannot work). The
+//! render API runs in its software form (`MPV_RENDER_API_TYPE_SW`,
+//! `vo=libmpv`): libmpv renders frames into memory the app
+//! owns and blits onto its video panel. The OpenGL form of the
+//! render API is not usable with the libmpv builds those
+//! platforms ship (Homebrew's macOS libmpv has no OpenGL at
+//! all: `gpu-api=opengl` is rejected and an OpenGL render
+//! context crashes), so software rendering is the mechanism
+//! that actually works there. In every case the app keeps
+//! owning layout, focus and input.
 //!
 //! One engine owns one libmpv client. Commands (`loadfile`,
 //! `stop`, property writes) may be issued from any thread — the
@@ -37,6 +48,54 @@ type CommandFn = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> c_in
 type WaitEventFn = unsafe extern "C" fn(*mut c_void, f64) -> *mut MpvEvent;
 type ObservePropertyFn = unsafe extern "C" fn(*mut c_void, u64, *const c_char, c_int) -> c_int;
 type ClientApiVersionFn = unsafe extern "C" fn() -> c_ulong;
+type RenderContextCreateFn =
+    unsafe extern "C" fn(*mut *mut c_void, *mut c_void, *mut RenderParam) -> c_int;
+type RenderContextFreeFn = unsafe extern "C" fn(*mut c_void);
+type RenderContextRenderFn = unsafe extern "C" fn(*mut c_void, *mut RenderParam) -> c_int;
+type RenderContextUpdateFn = unsafe extern "C" fn(*mut c_void) -> u64;
+type RenderSetUpdateCallbackFn =
+    unsafe extern "C" fn(*mut c_void, RenderUpdateCallback, *mut c_void);
+type RenderUpdateCallback = extern "C" fn(*mut c_void);
+
+/// `mpv_render_param` (render.h): a type tag plus an untyped
+/// payload pointer, in a zero-type-terminated array.
+#[repr(C)]
+struct RenderParam {
+    param_type: c_int,
+    data: *mut c_void,
+}
+
+// `mpv_render_param_type` values (render.h) this engine uses.
+const RENDER_PARAM_INVALID: c_int = 0;
+const RENDER_PARAM_API_TYPE: c_int = 1;
+const RENDER_PARAM_SW_SIZE: c_int = 17;
+const RENDER_PARAM_SW_FORMAT: c_int = 18;
+const RENDER_PARAM_SW_STRIDE: c_int = 19;
+const RENDER_PARAM_SW_POINTER: c_int = 20;
+
+/// `MPV_RENDER_API_TYPE_SW` (render.h): the software renderer.
+const RENDER_API_TYPE_SW: &[u8] = b"sw\0";
+
+/// The software renderer's pixel format: one byte each of red,
+/// green, blue and alpha per pixel, in that order in memory,
+/// which is exactly the layout `wxdragon::Bitmap::from_rgba`
+/// consumes on the app side.
+const RENDER_SW_FORMAT_RGBA: &[u8] = b"rgba\0";
+
+/// `MPV_RENDER_UPDATE_FRAME` (render.h): a new frame is ready
+/// to be drawn.
+const RENDER_UPDATE_FRAME: u64 = 1 << 0;
+
+/// The update callback for a render context: all it may do is
+/// flag that a frame is pending — it runs on libmpv's own
+/// threads, never the UI thread. `ctx` points at the engine's
+/// frame-pending flag (stable for the engine's life).
+extern "C" fn render_update_callback(ctx: *mut c_void) {
+    if !ctx.is_null() {
+        let flag = unsafe { &*ctx.cast::<std::sync::atomic::AtomicBool>() };
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
 
 /// `mpv_event` (client.h): the event id and error are plain
 /// ints, then the reply userdata, then the event payload.
@@ -107,14 +166,50 @@ const FORMAT_STRING: c_int = 1;
 const FORMAT_NODE: c_int = 6;
 const FORMAT_NODE_ARRAY: c_int = 7;
 
-/// Whether this build offers the MPV engine at all. The first
-/// slice is Windows-only (spec 0008, Brandon's scope answer):
-/// elsewhere the setting is visible but the backend reports
-/// itself unavailable, and [`MpvEngine::new`] fails with
-/// [`MpvLoadError::Unavailable`] before any library is touched.
+/// Whether this build offers the MPV engine at all: every
+/// desktop platform the app ships (Windows, Linux, macOS).
+/// Platform support only says the engine may be attempted;
+/// [`MpvEngine::new`] still fails with
+/// [`MpvLoadError::Unavailable`] when no usable libmpv loads.
 #[must_use]
 pub fn platform_supported() -> bool {
-    cfg!(windows)
+    cfg!(any(windows, target_os = "linux", target_os = "macos"))
+}
+
+/// Whether the current Linux session is a Wayland session, in
+/// which case `wid` embedding cannot work and the app must use
+/// the render-API surface. The toolkit's own backend choice is
+/// the guide: an explicit `GDK_BACKEND` wins, then the session
+/// type, then the presence of the Wayland display socket name.
+#[must_use]
+pub fn wayland_session() -> bool {
+    wayland_session_from(|name| std::env::var(name).ok())
+}
+
+/// The pure core of [`wayland_session`], split out so the
+/// precedence rules are unit-testable without touching the
+/// process environment.
+fn wayland_session_from(get: impl Fn(&str) -> Option<String>) -> bool {
+    if let Some(backend) = get("GDK_BACKEND") {
+        let mut parts = backend.split(',').map(str::trim);
+        if let Some(first) = parts.next() {
+            if first == "wayland" {
+                return true;
+            }
+            if first == "x11" {
+                return false;
+            }
+        }
+    }
+    if let Some(session) = get("XDG_SESSION_TYPE") {
+        if session == "wayland" {
+            return true;
+        }
+        if session == "x11" {
+            return false;
+        }
+    }
+    get("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
 }
 
 /// Whether a libmpv library can be loaded on this machine and
@@ -133,8 +228,8 @@ pub fn is_available() -> bool {
 /// never provider data or header values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MpvLoadError {
-    /// No usable libmpv: wrong platform for this slice, or the
-    /// library is not installed.
+    /// No usable libmpv: a platform this build does not offer
+    /// the engine on, or the library is not installed.
     Unavailable(String),
     /// A libmpv was found but cannot serve: wrong client API
     /// major version, or a mandatory symbol is missing.
@@ -172,6 +267,29 @@ impl std::fmt::Display for MpvLoadError {
 }
 
 impl std::error::Error for MpvLoadError {}
+
+/// How one engine presents video, fixed at creation (the
+/// native arrangement cannot change under a live client).
+/// Chosen by the app per platform and per play: a play that
+/// shows no video is always [`MpvSurface::AudioOnly`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MpvSurface {
+    /// No video surface: the video output is the null driver
+    /// and no window is ever created.
+    AudioOnly,
+    /// `wid` embedding into a native parent window, given as
+    /// the opaque handle the app's toolkit reports: a Windows
+    /// HWND, or under Linux/X11 the GTK widget handle, which
+    /// the engine resolves to the widget's X11 window before
+    /// initializing. Unsupported on macOS (the render API is
+    /// the macOS mechanism) and under Wayland.
+    Window(usize),
+    /// The libmpv render API in its software form: libmpv
+    /// renders frames into a pixel buffer the app supplies to
+    /// [`MpvEngine::render_frame`], and the app blits the
+    /// buffer onto its video panel.
+    Render,
+}
 
 /// Engine states, mirroring [`iptv_vlc::VlcState`]'s vocabulary
 /// so the app can poll both engines the same way.
@@ -352,6 +470,43 @@ impl Functions {
     }
 }
 
+/// The render-API symbols, loaded only for a render-API
+/// engine: a libmpv too old to export them cannot serve that
+/// surface (reported as [`MpvLoadError::Incompatible`]), while
+/// window and audio-only engines never look at them.
+struct RenderFunctions {
+    context_create: RenderContextCreateFn,
+    context_free: RenderContextFreeFn,
+    context_render: RenderContextRenderFn,
+    context_update: RenderContextUpdateFn,
+    set_update_callback: RenderSetUpdateCallbackFn,
+}
+
+impl RenderFunctions {
+    fn load(lib: &Library) -> Result<Self, MpvLoadError> {
+        macro_rules! sym {
+            ($name:expr, $ty:ty) => {
+                *unsafe { lib.get::<$ty>($name) }.map_err(|e| {
+                    MpvLoadError::Incompatible(format!(
+                        "libmpv render symbol {}: {e}",
+                        String::from_utf8_lossy($name)
+                    ))
+                })?
+            };
+        }
+        Ok(Self {
+            context_create: sym!(b"mpv_render_context_create", RenderContextCreateFn),
+            context_free: sym!(b"mpv_render_context_free", RenderContextFreeFn),
+            context_render: sym!(b"mpv_render_context_render", RenderContextRenderFn),
+            context_update: sym!(b"mpv_render_context_update", RenderContextUpdateFn),
+            set_update_callback: sym!(
+                b"mpv_render_context_set_update_callback",
+                RenderSetUpdateCallbackFn
+            ),
+        })
+    }
+}
+
 /// The directory the running executable lives in, when known.
 fn exe_dir() -> Option<std::path::PathBuf> {
     std::env::current_exe()
@@ -372,7 +527,7 @@ fn candidates_from(dir: Option<&std::path::Path>) -> Vec<String> {
     let names: &[&str] = if cfg!(windows) {
         &["libmpv-2.dll", "libmpv.dll"]
     } else if cfg!(target_os = "macos") {
-        &["libmpv.dylib"]
+        &["libmpv.dylib", "libmpv.2.dylib"]
     } else {
         &["libmpv.so.2", "libmpv.so.1", "libmpv.so"]
     };
@@ -386,6 +541,22 @@ fn candidates_from(dir: Option<&std::path::Path>) -> Vec<String> {
     if cfg!(target_os = "macos") {
         out.push("/opt/homebrew/lib/libmpv.dylib".to_string());
         out.push("/usr/local/lib/libmpv.dylib".to_string());
+    }
+    if cfg!(target_os = "linux") {
+        // The bare names already go through the loader's cache,
+        // which covers the distro multiarch directories; the
+        // explicit paths are belt and braces for loaders whose
+        // cache was never regenerated after the package landed.
+        for dir in [
+            "/usr/lib/x86_64-linux-gnu",
+            "/usr/lib/aarch64-linux-gnu",
+            "/usr/lib64",
+            "/usr/lib",
+        ] {
+            for name in ["libmpv.so.2", "libmpv.so.1"] {
+                out.push(format!("{dir}/{name}"));
+            }
+        }
     }
     out
 }
@@ -420,25 +591,92 @@ const BASE_OPTIONS: [(&str, &str); 8] = [
 ];
 
 /// The full option set for one client: the deterministic base
-/// plus the video arrangement. With a native parent window the
-/// client embeds into it (`wid`, spec 0008 section 7.1) and the
-/// default video output renders there; without one the video
+/// plus the video arrangement for its surface. A window surface
+/// embeds into the native parent (`wid`, spec 0008 section
+/// 7.1) and the default video output renders there; the render
+/// surface selects the `libmpv` video output, which the
+/// render context then drives; with no surface the video
 /// output is the null driver, so no window is ever created and
-/// the engine is audio-only. A zero handle is no handle:
+/// the engine is audio-only. A zero window handle is no handle:
 /// `wid=0` has platform-specific effects and is never passed
 /// through.
-fn init_options(window: Option<usize>) -> Vec<(String, String)> {
+fn init_options(surface: MpvSurface, wid: Option<usize>) -> Vec<(String, String)> {
     let mut options: Vec<(String, String)> = BASE_OPTIONS
         .iter()
         .map(|(name, value)| ((*name).to_string(), (*value).to_string()))
         .collect();
-    match window {
-        Some(handle) if handle != 0 => {
-            options.push(("wid".to_string(), handle.to_string()));
+    match surface {
+        MpvSurface::Window(_) => match wid {
+            Some(handle) if handle != 0 => {
+                options.push(("wid".to_string(), handle.to_string()));
+            }
+            _ => options.push(("vo".to_string(), "null".to_string())),
+        },
+        MpvSurface::Render => {
+            options.push(("vo".to_string(), "libmpv".to_string()));
         }
-        _ => options.push(("vo".to_string(), "null".to_string())),
+        MpvSurface::AudioOnly => options.push(("vo".to_string(), "null".to_string())),
     }
     options
+}
+
+/// Resolve the `wid` value for a window surface, per platform.
+/// Windows takes the HWND as-is. Under Linux/X11 the app's
+/// handle is a GTK widget: its `GdkWindow`'s X11 window id is the
+/// value libmpv wants, resolved through the GTK/GDK libraries
+/// the app already runs on (loaded here, never linked, so a
+/// machine without them just fails the resolution). A widget
+/// whose window is not an X11 window (a Wayland session that
+/// slipped past the app's session check) resolves to `None`.
+/// macOS has no `wid` mechanism at all.
+fn resolve_wid(surface: MpvSurface) -> Option<usize> {
+    let MpvSurface::Window(handle) = surface else {
+        return None;
+    };
+    if handle == 0 {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        Some(handle)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        x11_window_id(handle)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        None
+    }
+}
+
+/// The X11 window id of a GTK widget's GdkWindow, or `None`
+/// when the GTK/GDK X11 libraries cannot be loaded, the widget
+/// has no window yet, or the window is not an X11 window. The
+/// GType check runs before the XID call: `gdk_x11_window_get_xid`
+/// on a Wayland window would be a type error, not a clean zero.
+#[cfg(target_os = "linux")]
+fn x11_window_id(widget: usize) -> Option<usize> {
+    type GtkWidgetGetWindowFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+    type GdkX11WindowGetTypeFn = unsafe extern "C" fn() -> usize;
+    type GTypeInstanceIsAFn = unsafe extern "C" fn(*mut c_void, usize) -> c_int;
+    type GdkX11WindowGetXidFn = unsafe extern "C" fn(*mut c_void) -> std::ffi::c_ulong;
+    let gtk = unsafe { Library::new("libgtk-3.so.0") }.ok()?;
+    let gdk = unsafe { Library::new("libgdk-3.so.0") }.ok()?;
+    let gobject = unsafe { Library::new("libgobject-2.0.so.0") }.ok()?;
+    let get_window = *unsafe { gtk.get::<GtkWidgetGetWindowFn>(b"gtk_widget_get_window") }.ok()?;
+    let x11_type = *unsafe { gdk.get::<GdkX11WindowGetTypeFn>(b"gdk_x11_window_get_type") }.ok()?;
+    let is_a = *unsafe { gobject.get::<GTypeInstanceIsAFn>(b"g_type_instance_is_a") }.ok()?;
+    let get_xid = *unsafe { gdk.get::<GdkX11WindowGetXidFn>(b"gdk_x11_window_get_xid") }.ok()?;
+    let window = unsafe { get_window(widget as *mut c_void) };
+    if window.is_null() {
+        return None;
+    }
+    if unsafe { is_a(window, x11_type()) } == 0 {
+        return None;
+    }
+    let xid = unsafe { get_xid(window) };
+    (xid != 0).then_some(xid as usize)
 }
 
 /// The header lines for one load, as `Name: value` strings for
@@ -488,7 +726,23 @@ struct EngineInner {
     fns: Functions,
     snapshot: Arc<Mutex<Snapshot>>,
     event_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
-    embedded_window: Option<usize>,
+    surface: MpvSurface,
+    render: Option<RenderState>,
+}
+
+/// The render-API half of an engine: its symbols, its render
+/// context, and the stable address libmpv's update callback
+/// points at (the frame-pending flag). All live inside the
+/// engine's heap allocation, and the render context is freed
+/// in `EngineInner::drop` before the client is destroyed, so
+/// the callback pointer can never dangle.
+struct RenderState {
+    fns: RenderFunctions,
+    /// Behind a mutex because `render_frame` (the app's UI
+    /// thread) and the drop path (any thread) must never touch
+    /// the context at the same time.
+    context: Mutex<Option<*mut c_void>>,
+    frame_pending: std::sync::atomic::AtomicBool,
 }
 
 unsafe impl Send for EngineInner {}
@@ -496,6 +750,16 @@ unsafe impl Sync for EngineInner {}
 
 impl Drop for EngineInner {
     fn drop(&mut self) {
+        // The render context dies before the client: it drives
+        // the client's video output, and its update callback
+        // points into this allocation.
+        if let Some(render) = &self.render {
+            if let Ok(mut slot) = render.context.lock() {
+                if let Some(context) = slot.take() {
+                    unsafe { (render.fns.context_free)(context) };
+                }
+            }
+        }
         // `mpv_terminate_destroy` wakes the event thread with a
         // SHUTDOWN event; join it before the library drops so no
         // call can land in unloaded code.
@@ -562,14 +826,15 @@ fn event_loop(ctx: *mut c_void, wait_event: WaitEventFn, snapshot: &Arc<Mutex<Sn
 // apply to them.
 #[allow(clippy::must_use_candidate)]
 impl MpvEngine {
-    /// Load libmpv and create and initialize a client.
+    /// Load libmpv and create and initialize a client for one
+    /// video surface.
     ///
-    /// `window` is the native parent surface for embedded video
-    /// (a Windows HWND as an address, the surface the VLC engine
-    /// renders into); `None` — or a zero handle — keeps the
-    /// engine audio-only. The handle must be realized and must
-    /// outlive the engine: `wid` is fixed at initialization, so
-    /// a different surface needs a new engine.
+    /// A window handle must be realized and must outlive the
+    /// engine: `wid` is fixed at initialization, so a different
+    /// surface needs a new engine. The render surface's render
+    /// context is created here, before any load can start the
+    /// video output, and frames are drawn later through
+    /// [`MpvEngine::render_frame`].
     ///
     /// # Errors
     /// [`MpvLoadError::Unavailable`] when this build does not
@@ -577,10 +842,29 @@ impl MpvEngine {
     /// [`MpvLoadError::Incompatible`] for a wrong API version or
     /// a missing mandatory symbol, and [`MpvLoadError::Native`]
     /// when client creation or initialization fails.
-    pub fn new(window: Option<usize>) -> Result<Self, MpvLoadError> {
+    #[allow(clippy::too_many_lines)] // one linear creation sequence: gate, load, verify, initialize, observe, thread, render context
+    pub fn new(surface: MpvSurface) -> Result<Self, MpvLoadError> {
         if !platform_supported() {
             return Err(MpvLoadError::Unavailable(
-                "the MPV engine is available on Windows only in this version.".to_string(),
+                "the MPV engine is not offered on this platform.".to_string(),
+            ));
+        }
+        if cfg!(target_os = "macos") && matches!(surface, MpvSurface::Window(_)) {
+            return Err(MpvLoadError::Native(
+                "Window embedding is not a macOS mechanism; the render surface is used there."
+                    .to_string(),
+            ));
+        }
+        // A nonzero X11 handle that does not resolve is a real
+        // surface failure (wrong session type, unrealized
+        // widget), not a reason to degrade quietly to audio.
+        let wid = resolve_wid(surface);
+        if cfg!(target_os = "linux")
+            && matches!(surface, MpvSurface::Window(handle) if handle != 0)
+            && wid.is_none()
+        {
+            return Err(MpvLoadError::Native(
+                "The video surface has no X11 window to embed into.".to_string(),
             ));
         }
         let lib = load_library()?;
@@ -592,6 +876,10 @@ impl MpvEngine {
                 "client API {major}.x, need 2.x"
             )));
         }
+        let render_fns = match surface {
+            MpvSurface::Render => Some(RenderFunctions::load(&lib)?),
+            _ => None,
+        };
         let ctx = unsafe { (fns.create)() };
         if ctx.is_null() {
             return Err(MpvLoadError::Native(
@@ -604,8 +892,7 @@ impl MpvEngine {
             unsafe { (fns.terminate_destroy)(ctx) };
             MpvLoadError::Native(message)
         };
-        let window = window.filter(|handle| *handle != 0);
-        for (name, value) in init_options(window) {
+        for (name, value) in init_options(surface, wid) {
             let Ok(c_name) = CString::new(name.as_str()) else {
                 continue;
             };
@@ -644,25 +931,154 @@ impl MpvEngine {
             let ctx_addr = ctx as usize;
             std::thread::spawn(move || event_loop(ctx_addr as *mut c_void, wait_event, &snap))
         };
-        Ok(Self {
+        let render = render_fns.map(|fns| RenderState {
+            fns,
+            context: Mutex::new(None),
+            frame_pending: std::sync::atomic::AtomicBool::new(false),
+        });
+        let engine = Self {
             inner: Arc::new(EngineInner {
                 _lib: lib,
                 ctx,
                 fns,
                 snapshot,
                 event_thread: Mutex::new(Some(event_thread)),
-                embedded_window: window,
+                surface,
+                render,
             }),
+        };
+        // The render context is created before any load: the
+        // `libmpv` video output only presents through a render
+        // context that exists when video initializes.
+        if let Some(render) = &engine.inner.render {
+            let mut params = [
+                RenderParam {
+                    param_type: RENDER_PARAM_API_TYPE,
+                    data: RENDER_API_TYPE_SW.as_ptr().cast_mut().cast::<c_void>(),
+                },
+                RenderParam {
+                    param_type: RENDER_PARAM_INVALID,
+                    data: std::ptr::null_mut(),
+                },
+            ];
+            let mut context: *mut c_void = std::ptr::null_mut();
+            let rc = unsafe {
+                (render.fns.context_create)(&raw mut context, engine.inner.ctx, params.as_mut_ptr())
+            };
+            if rc < 0 || context.is_null() {
+                // Dropping the engine destroys the client and
+                // joins the event thread.
+                return Err(MpvLoadError::Native(format!(
+                    "libmpv could not create a render context (native code {rc})."
+                )));
+            }
+            unsafe {
+                (render.fns.set_update_callback)(
+                    context,
+                    render_update_callback,
+                    std::ptr::addr_of!(render.frame_pending)
+                        .cast_mut()
+                        .cast::<c_void>(),
+                );
+            }
+            if let Ok(mut slot) = render.context.lock() {
+                *slot = Some(context);
+            }
+        }
+        Ok(engine)
+    }
+
+    /// The video surface this engine was created with. The app
+    /// compares it against the surface a new load wants and
+    /// recreates the engine when they differ, because the
+    /// surface arrangement is fixed at initialization.
+    #[must_use]
+    pub fn surface(&self) -> MpvSurface {
+        self.inner.surface
+    }
+
+    /// Whether this engine presents video through the render
+    /// API (the app must pump [`MpvEngine::render_frame`] for
+    /// pictures to appear).
+    #[must_use]
+    pub fn uses_render_api(&self) -> bool {
+        self.inner.render.is_some()
+    }
+
+    /// Whether libmpv has flagged a new frame ready since the
+    /// last call, consuming the flag. Render-API engines only;
+    /// always false for the other surfaces, whose video libmpv
+    /// presents itself.
+    #[must_use]
+    pub fn take_frame_pending(&self) -> bool {
+        self.inner.render.as_ref().is_some_and(|render| {
+            render
+                .frame_pending
+                .swap(false, std::sync::atomic::Ordering::Relaxed)
         })
     }
 
-    /// The native window this engine embeds video into, when it
-    /// was created with one. The app compares it against the
-    /// surface a new load wants and recreates the engine when
-    /// they differ, because `wid` is fixed at initialization.
+    /// Render the current frame into `pixels` with the
+    /// software renderer, at `width` by `height` in the
+    /// `rgba` layout (four bytes per pixel, row stride
+    /// `width * 4`; `pixels` must hold at least
+    /// `width * height * 4` bytes). True when a frame was
+    /// rendered. False when no new frame is ready (unless
+    /// `force` is set, e.g. after a resize), the size or the
+    /// buffer is empty, or this engine has no render context.
+    /// Must be called from one thread at a time (the app's UI
+    /// thread), never concurrently with the engine's drop.
     #[must_use]
-    pub fn embedded_window(&self) -> Option<usize> {
-        self.inner.embedded_window
+    pub fn render_frame(&self, pixels: &mut [u8], width: i32, height: i32, force: bool) -> bool {
+        let Some(render) = &self.inner.render else {
+            return false;
+        };
+        let (Ok(width_u), Ok(height_u)) = (u32::try_from(width), u32::try_from(height)) else {
+            return false;
+        };
+        if width_u == 0 || height_u == 0 {
+            return false;
+        }
+        let stride = width_u as usize * 4;
+        let needed = stride.saturating_mul(height_u as usize);
+        if pixels.len() < needed {
+            return false;
+        }
+        let Ok(slot) = render.context.lock() else {
+            return false;
+        };
+        let Some(context) = *slot else {
+            return false;
+        };
+        if unsafe { (render.fns.context_update)(context) } & RENDER_UPDATE_FRAME == 0 && !force {
+            return false;
+        }
+        let mut size = [width, height];
+        let mut stride_value = stride;
+        let mut params = [
+            RenderParam {
+                param_type: RENDER_PARAM_SW_SIZE,
+                data: std::ptr::addr_of_mut!(size).cast::<c_void>(),
+            },
+            RenderParam {
+                param_type: RENDER_PARAM_SW_FORMAT,
+                data: RENDER_SW_FORMAT_RGBA.as_ptr().cast_mut().cast::<c_void>(),
+            },
+            RenderParam {
+                param_type: RENDER_PARAM_SW_STRIDE,
+                data: std::ptr::addr_of_mut!(stride_value).cast::<c_void>(),
+            },
+            RenderParam {
+                param_type: RENDER_PARAM_SW_POINTER,
+                data: pixels.as_mut_ptr().cast::<c_void>(),
+            },
+            RenderParam {
+                param_type: RENDER_PARAM_INVALID,
+                data: std::ptr::null_mut(),
+            },
+        ];
+        let rc = unsafe { (render.fns.context_render)(context, params.as_mut_ptr()) };
+        rc == 0
     }
 
     /// Load and play a URL with the stream's headers. Command
@@ -1008,26 +1424,104 @@ mod tests {
             .contains("gone"));
     }
 
-    #[cfg(not(windows))]
     #[test]
-    fn new_is_unavailable_off_windows() {
-        assert!(!platform_supported());
-        let Err(error) = MpvEngine::new(None) else {
-            panic!("the MPV engine must not construct off Windows in this slice");
-        };
-        assert!(matches!(error, MpvLoadError::Unavailable(_)));
-        assert!(error.is_terminal());
+    fn platform_support_covers_the_shipped_desktops() {
+        assert_eq!(
+            platform_supported(),
+            cfg!(any(windows, target_os = "linux", target_os = "macos"))
+        );
     }
 
     #[test]
-    fn init_options_embed_only_with_a_real_handle() {
-        let embedded = init_options(Some(4242));
+    fn init_options_follow_the_surface() {
+        let embedded = init_options(MpvSurface::Window(4242), Some(4242));
         assert!(embedded.iter().any(|(n, v)| n == "wid" && v == "4242"));
         assert!(!embedded.iter().any(|(n, v)| n == "vo" && v == "null"));
-        for window in [None, Some(0)] {
-            let plain = init_options(window);
+        // No surface, an unresolved window, and a zero handle
+        // are all audio-only: the null driver, never a window.
+        for (surface, wid) in [
+            (MpvSurface::AudioOnly, None),
+            (MpvSurface::Window(4242), None),
+            (MpvSurface::Window(0), Some(0)),
+        ] {
+            let plain = init_options(surface, wid);
             assert!(plain.iter().any(|(n, v)| n == "vo" && v == "null"));
             assert!(!plain.iter().any(|(n, _)| n == "wid"));
         }
+        let render = init_options(MpvSurface::Render, None);
+        assert!(render.iter().any(|(n, v)| n == "vo" && v == "libmpv"));
+        assert!(!render.iter().any(|(n, _)| n == "gpu-api" || n == "wid"));
+        assert!(!render.iter().any(|(n, _)| n == "wid"));
+    }
+
+    fn env_lookup(pairs: &[(&str, &str)], name: &str) -> Option<String> {
+        pairs
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| (*value).to_string())
+    }
+
+    #[test]
+    fn wayland_detection_prefers_the_toolkit_backend() {
+        // An explicit GDK_BACKEND beats the session type.
+        assert!(wayland_session_from(|name| env_lookup(
+            &[("GDK_BACKEND", "wayland"), ("XDG_SESSION_TYPE", "x11")],
+            name,
+        )));
+        assert!(!wayland_session_from(|name| env_lookup(
+            &[("GDK_BACKEND", "x11"), ("XDG_SESSION_TYPE", "wayland")],
+            name,
+        )));
+        // Then the session type.
+        assert!(wayland_session_from(|name| env_lookup(
+            &[("XDG_SESSION_TYPE", "wayland")],
+            name,
+        )));
+        assert!(!wayland_session_from(|name| env_lookup(
+            &[
+                ("XDG_SESSION_TYPE", "x11"),
+                ("WAYLAND_DISPLAY", "wayland-1")
+            ],
+            name,
+        )));
+        // Then the display socket name alone.
+        assert!(wayland_session_from(|name| env_lookup(
+            &[("WAYLAND_DISPLAY", "wayland-1")],
+            name,
+        )));
+        assert!(!wayland_session_from(|name| env_lookup(&[], name)));
+        assert!(!wayland_session_from(|name| env_lookup(
+            &[("WAYLAND_DISPLAY", "")],
+            name,
+        )));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_candidates_cover_the_distro_library_dirs() {
+        let candidates = candidates_from(None);
+        for path in [
+            "/usr/lib/x86_64-linux-gnu/libmpv.so.2",
+            "/usr/lib/aarch64-linux-gnu/libmpv.so.2",
+            "/usr/lib64/libmpv.so.2",
+            "/usr/lib/libmpv.so.2",
+        ] {
+            assert!(
+                candidates.iter().any(|candidate| candidate == path),
+                "missing {path}: {candidates:?}"
+            );
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_candidates_cover_homebrew() {
+        let candidates = candidates_from(None);
+        assert!(candidates
+            .iter()
+            .any(|candidate| candidate == "/opt/homebrew/lib/libmpv.dylib"));
+        assert!(candidates
+            .iter()
+            .any(|candidate| candidate == "libmpv.2.dylib"));
     }
 }

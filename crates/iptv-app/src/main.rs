@@ -995,6 +995,12 @@ struct PlayerState {
     /// Whether the queued MPV stop has landed (provider
     /// connection accounting, the `vlc_stop_done` twin).
     mpv_stop_done: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// The latest frame the MPV render-API surface rendered
+    /// (macOS and Linux/Wayland), blitted by the video panel's
+    /// paint handler, and the reusable pixel buffer frames
+    /// render into. The other surfaces never touch them.
+    mpv_frame: Option<Bitmap>,
+    mpv_frame_pixels: Vec<u8>,
     /// The play waiting for that start; a later play replaces it.
     pending_play: Option<(Channel, PlaybackRequest)>,
     /// Whether this stream was started with video. Reconnects keep
@@ -1195,6 +1201,8 @@ impl Default for PlayerState {
             mpv_load_reply: None,
             mpv_active: false,
             mpv_stop_done: None,
+            mpv_frame: None,
+            mpv_frame_pixels: Vec::new(),
             pending_play: None,
             video_visible: true,
             fullscreen_layout_pending: false,
@@ -9573,9 +9581,9 @@ fn build_options_menu(config: &Config) -> Menu {
     // Spec 0008: the built-in engine choice, a radio
     // submenu of its own (it is not one of the media_player
     // choices above). The saved preference is what is
-    // checked; on platforms where this slice does not
-    // offer MPV the item is shown but disabled, so the
-    // setting reads as unavailable there.
+    // checked; the engine is offered on every platform, and a
+    // machine without a usable libmpv hears so at play time,
+    // with the way back to VLC spelled out.
     let engine_sub = Menu::builder().build();
     let current_backend = config.player_backend();
     for (offset, backend, label) in [
@@ -9585,9 +9593,6 @@ fn build_options_menu(config: &Config) -> Menu {
         let id = ENGINE_RADIO_BASE + offset;
         menu_add(&engine_sub, id, label, "", ItemKind::Radio);
         engine_sub.check_item(id, backend == current_backend);
-    }
-    if !iptv_mpv::platform_supported() {
-        engine_sub.enable_item(ENGINE_RADIO_BASE + 1, false);
     }
     options_menu.append_submenu(engine_sub, "Built-in Playback &Engine", "");
     menu_add(
@@ -13200,7 +13205,7 @@ fn deliver_vlc_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status
 enum MpvOp {
     Load {
         engine: Option<iptv_mpv::MpvEngine>,
-        window: Option<usize>,
+        surface: iptv_mpv::MpvSurface,
         url: String,
         headers: iptv_core::playback::StreamHeaders,
         reply: MpvLoadReply,
@@ -13218,14 +13223,14 @@ fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
             match op {
                 MpvOp::Load {
                     engine,
-                    window,
+                    surface,
                     url,
                     headers,
                     reply,
                 } => {
                     let result = match engine {
                         Some(engine) => engine.play_url(&url, &headers).map(|()| None),
-                        None => match iptv_mpv::MpvEngine::new(window) {
+                        None => match iptv_mpv::MpvEngine::new(surface) {
                             Ok(engine) => engine.play_url(&url, &headers).map(|()| Some(engine)),
                             Err(error) => Err(error),
                         },
@@ -13244,40 +13249,108 @@ fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
     sender
 }
 
+/// Which presentation an MPV load wants, decided before any
+/// handle is captured: the surface widgets are switched first
+/// (a hidden GTK widget may have no window to hand over yet).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MpvSurfaceKind {
+    /// No video this play (or no player window): audio-only.
+    Audio,
+    /// `wid` into the media control (Windows).
+    MediaWindow,
+    /// `wid` into the video panel's X11 window (Linux/X11).
+    CanvasWindow,
+    /// The render API into the video panel (macOS, Linux/Wayland).
+    Render,
+}
+
+fn mpv_surface_kind(state: &PlayerState) -> MpvSurfaceKind {
+    if !state.video_visible || state.window.is_none() {
+        return MpvSurfaceKind::Audio;
+    }
+    if cfg!(windows) {
+        return MpvSurfaceKind::MediaWindow;
+    }
+    if cfg!(target_os = "macos") {
+        return MpvSurfaceKind::Render;
+    }
+    if iptv_mpv::wayland_session() {
+        MpvSurfaceKind::Render
+    } else {
+        MpvSurfaceKind::CanvasWindow
+    }
+}
+
+/// Show the video widget a surface kind implies and hide the
+/// other: the MPV panel for the render API and for X11
+/// embedding, the media control for everything else (Windows
+/// embedding and audio-only plays keep today's arrangement).
+fn show_mpv_surface(win: &PlayerWindow, kind: MpvSurfaceKind) {
+    let panel_wanted = matches!(kind, MpvSurfaceKind::CanvasWindow | MpvSurfaceKind::Render);
+    if panel_wanted {
+        win.media.hide();
+        win.mpv_panel.show(true);
+    } else {
+        win.mpv_panel.hide();
+        win.media.show(true);
+    }
+    win.frame.layout();
+}
+
+/// The concrete surface for a load of the given kind, captured
+/// after [`show_mpv_surface`] has run: a kind whose widget has
+/// no usable handle degrades to audio-only for this load (the
+/// next load re-decides), exactly as a zero media handle did
+/// for the Windows slice.
+fn mpv_surface_for(win: &PlayerWindow, kind: MpvSurfaceKind) -> iptv_mpv::MpvSurface {
+    let handle = match kind {
+        MpvSurfaceKind::Audio => 0,
+        MpvSurfaceKind::MediaWindow => win.media.get_handle() as usize,
+        MpvSurfaceKind::CanvasWindow => win.mpv_panel.get_handle() as usize,
+        MpvSurfaceKind::Render => return iptv_mpv::MpvSurface::Render,
+    };
+    if handle == 0 {
+        iptv_mpv::MpvSurface::AudioOnly
+    } else {
+        iptv_mpv::MpvSurface::Window(handle)
+    }
+}
+
 /// Queue an MPV load on the ops worker. False when the worker
 /// is gone; the caller turns that into a session error — there
 /// is no fallback engine behind MPV (spec 0008).
 fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> bool {
-    let (engine, window, sender, generation) = {
+    let (engine, surface, sender, generation) = {
         let mut state = player.borrow_mut();
         let sender = state.mpv_ops.get_or_insert_with(spawn_mpv_ops).clone();
         // The surface a load wants, by the VLC path's per-load
-        // rule: the media control's handle while video is
-        // visible, no window otherwise. `wid` is fixed when the
-        // client initializes, so an engine created for a
-        // different surface is not reused — the worker creates a
-        // matching one and the load reply adopts it.
-        let handle = if state.video_visible {
-            state
-                .window
-                .as_ref()
-                .map_or(0, |win| win.media.get_handle() as usize)
-        } else {
-            0
+        // rule: a video surface while video is visible for this
+        // play, no surface otherwise. The widgets switch first
+        // (a hidden GTK widget may have no window yet), then the
+        // handle is captured. The surface arrangement is fixed
+        // when the client initializes, so an engine created for
+        // a different surface is not reused — the worker creates
+        // a matching one and the load reply adopts it.
+        let kind = mpv_surface_kind(&state);
+        let surface = match &state.window {
+            Some(win) => {
+                show_mpv_surface(win, kind);
+                mpv_surface_for(win, kind)
+            }
+            None => iptv_mpv::MpvSurface::AudioOnly,
         };
-        let window = (handle != 0).then_some(handle);
         let engine = match &state.mpv {
-            Some(engine) if engine.embedded_window() == window => Some(engine.clone()),
+            Some(engine) if engine.surface() == surface => Some(engine.clone()),
             _ => None,
         };
-        (engine, window, sender, state.session.generation())
+        (engine, surface, sender, state.session.generation())
     };
     let reply: MpvLoadReply = std::sync::Arc::new(std::sync::Mutex::new(None));
     player.borrow_mut().mpv_load_reply = Some((generation, std::sync::Arc::clone(&reply)));
     let sent = sender
         .send(MpvOp::Load {
             engine,
-            window,
+            surface,
             url: request.url.clone(),
             headers: request.headers.clone(),
             reply,
@@ -13571,6 +13644,12 @@ fn play_builtin(
             dispatch_mpv_load(player, persist, status, &load);
             state = player.borrow_mut();
         } else {
+            // A non-MPV load owns the video area again: hand it
+            // back to the media control (an earlier MPV play may
+            // have switched it to the GL canvas).
+            if let Some(win) = &state.window {
+                show_mpv_surface(win, MpvSurfaceKind::Audio);
+            }
             if let Some(engine) = &state.vlc {
                 // Python's hidden play detaches the window, so libVLC
                 // cannot open a video window of its own.
@@ -13754,6 +13833,7 @@ fn settle_session(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
         }
         if let Some(win) = &state.window {
             win.media.stop();
+            show_mpv_surface(win, MpvSurfaceKind::Audio);
         }
         state.session.lost_report()
     };
@@ -13883,6 +13963,13 @@ fn drive_session(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: S
 struct PlayerWindow {
     frame: Frame,
     media: MediaCtrl,
+    /// The panel the MPV render-API surface draws into
+    /// (macOS, Linux/Wayland: frames are blitted by its paint
+    /// handler) and whose X11 window hosts `wid` embedding
+    /// under Linux/X11. It shares the media control's sizer
+    /// slot; exactly one of the two is visible at a time,
+    /// chosen by which engine owns the video.
+    mpv_panel: Panel,
     seek: Slider,
     volume: Slider,
     time_label: StaticText,
@@ -13950,6 +14037,14 @@ fn ensure_player_window(player: &Rc<RefCell<PlayerState>>, persist: &Persist, st
     let controls_panel = Panel::builder(&panel).build();
     let media = MediaCtrl::builder(&video_panel).build();
     media.set_accessibility_label(&tr("Video"));
+    // The MPV panel starts hidden: the media control owns the
+    // video area until an MPV load takes it (the surface switch
+    // in `show_mpv_surface`). It is only ever shown for an MPV
+    // play off Windows; on Windows MPV embeds into the media
+    // control like VLC does.
+    let mpv_panel = Panel::builder(&video_panel).build();
+    mpv_panel.set_accessibility_label(&tr("Video"));
+    mpv_panel.hide();
     let seek = Slider::builder(&controls_panel).build();
     seek.set_range(0, 1000);
     seek.set_accessibility_label(&tr("Seek"));
@@ -13999,6 +14094,7 @@ fn ensure_player_window(player: &Rc<RefCell<PlayerState>>, persist: &Persist, st
     subs.set_accessibility_label(&tr("Load subtitles"));
     let video_sizer = BoxSizer::builder(Orientation::Vertical).build();
     video_sizer.add(&media, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    video_sizer.add(&mpv_panel, 1, SizerFlag::Expand | SizerFlag::All, 4);
     video_panel.set_sizer(video_sizer, true);
     let sizer = BoxSizer::builder(Orientation::Vertical).build();
     sizer.add(&seek, 0, SizerFlag::Expand | SizerFlag::All, 4);
@@ -14025,6 +14121,7 @@ fn ensure_player_window(player: &Rc<RefCell<PlayerState>>, persist: &Persist, st
     let win = PlayerWindow {
         frame,
         media,
+        mpv_panel,
         seek,
         volume,
         time_label,
@@ -15179,6 +15276,48 @@ fn player_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     update_player_chrome(player);
 }
 
+/// Render the MPV render-API surface's next frame into the
+/// stored bitmap and ask the video panel to repaint. Called
+/// from the player frame timer (with `force` false: render
+/// only when libmpv has flagged a frame) and from the panel's
+/// size events (forced: a resize must repaint even a paused
+/// frame). Runs entirely on the UI thread: libmpv's software
+/// renderer writes into the state's pixel buffer, which
+/// becomes the bitmap the panel's paint handler blits.
+fn paint_mpv_frame(player: &Rc<RefCell<PlayerState>>, force: bool) {
+    let mut state = player.borrow_mut();
+    if !state.mpv_active {
+        return;
+    }
+    let Some(engine) = state.mpv.clone() else {
+        return;
+    };
+    if !engine.uses_render_api() {
+        return;
+    }
+    let Some(win) = &state.window else {
+        return;
+    };
+    let panel = win.mpv_panel;
+    let size = panel.get_size();
+    if size.width <= 0 || size.height <= 0 {
+        return;
+    }
+    let needed = size.width.unsigned_abs() as usize * size.height.unsigned_abs() as usize * 4;
+    if state.mpv_frame_pixels.len() != needed {
+        state.mpv_frame_pixels = vec![0; needed];
+    }
+    if engine.render_frame(&mut state.mpv_frame_pixels, size.width, size.height, force) {
+        let frame = Bitmap::from_rgba(
+            &state.mpv_frame_pixels,
+            size.width.unsigned_abs(),
+            size.height.unsigned_abs(),
+        );
+        state.mpv_frame = frame;
+        panel.refresh(false, None);
+    }
+}
+
 /// Timer, buttons, media events, keys and close behavior for the
 #[allow(clippy::too_many_lines)]
 /// player window.
@@ -15198,6 +15337,36 @@ fn wire_player_events(
         player_tick(&tick_player, &tick_persist, status);
     });
     let _ = timer.start(1000, false);
+    // The MPV render surface's frame pump: the 1 s tick is far
+    // too slow for video, so a short timer draws pending
+    // frames while the render engine is active (and idles at
+    // one flag check per tick otherwise). Exposure and resize
+    // paints go through the same function, forced.
+    let frame_timer = Rc::new(Timer::new(&frame));
+    let frame_player = Rc::clone(player);
+    frame_timer.on_tick(move |_| {
+        paint_mpv_frame(&frame_player, false);
+    });
+    let _ = frame_timer.start(33, false);
+    // The panel's paint blits the stored frame (or clears to
+    // black before the first one); a resize re-renders at the
+    // new size, even mid-pause.
+    let paint_player = Rc::clone(player);
+    let paint_panel = win.mpv_panel;
+    win.mpv_panel.on_paint(move |_| {
+        let dc = PaintDC::new(&paint_panel);
+        let state = paint_player.borrow();
+        if let Some(bitmap) = &state.mpv_frame {
+            dc.draw_bitmap(bitmap, 0, 0, false);
+        } else {
+            dc.set_background(Colour::new(0, 0, 0, 255));
+            dc.clear();
+        }
+    });
+    let size_player = Rc::clone(player);
+    win.mpv_panel.on_size(move |_| {
+        paint_mpv_frame(&size_player, true);
+    });
     // Subtitle sampling runs at Python's 150 ms (P10), on its
     // own timer so short cues are never skipped between the
     // one-second ticks.
@@ -15210,7 +15379,7 @@ fn wire_player_events(
     let _ = sub_timer.start(150, false);
     // Dropping a wxDragon timer destroys it: these must outlive this
     // function, or the player never ticks (validation 0071).
-    player.borrow_mut().player_timers = vec![timer, sub_timer];
+    player.borrow_mut().player_timers = vec![timer, sub_timer, frame_timer];
 
     bind_subtitle_load(buttons.subs, player, frame, persist, status);
     let pause_player = Rc::clone(player);
@@ -15503,6 +15672,7 @@ fn stop_engines_keep_window(player: &Rc<RefCell<PlayerState>>) {
     state.mpv_active = false;
     if let Some(win) = &state.window {
         win.media.stop();
+        show_mpv_surface(win, MpvSurfaceKind::Audio);
     }
     drop(state);
     if stop_vlc {
@@ -16628,6 +16798,7 @@ fn player_stop(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Sta
     state.mpv_active = false;
     if let Some(win) = &state.window {
         win.media.stop();
+        show_mpv_surface(win, MpvSurfaceKind::Audio);
         win.subtitle_label.set_label("");
         win.frame.show(false);
     }
