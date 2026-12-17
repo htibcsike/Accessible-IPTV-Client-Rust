@@ -5,6 +5,10 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.66
+
+- The experimental MPV built-in engine now shows video. On Windows, when a channel plays through MPV, the picture appears embedded in the player window, in the same place VLC's video appears; in the first MPV release (0.4.65) MPV played sound only. MPV still needs a libmpv library provided by your system (an MPV for Windows install provides one, and a libmpv-2.dll beside the program works too); the app does not bundle one. If MPV is chosen but no usable libmpv is present, playback still stops with a clear message instead of silently switching engines, and choosing VLC is unchanged. Audio track selection and seeking under MPV are still not there yet. The design is Tibor Hermann's spec 0008, proposed in issue #126; this release adds the embedded-video step of that spec, verified live on Windows with libmpv 0.42.
+
 ## 0.4.65
 
 - An experimental second built-in playback engine: MPV. Options now has a Built-in Playback Engine submenu where you can choose MPV (experimental) instead of VLC (default); the choice takes effect on the next channel you play and never interrupts the one playing now. This first step is for Windows and covers audio and direct HTTP streams, and it needs libmpv installed on your system (the app does not bundle one; an MPV for Windows install provides the library). If MPV is chosen but cannot be used on your machine, playback stops with a clear message saying why instead of silently switching to another engine. Pause, volume and mute work through MPV; audio track selection, seeking and embedded video under MPV are not there yet, and the menus and commands say so where they apply. VLC stays the default and is unchanged. The design is Tibor Hermann's spec 0008, proposed in issue #126.
