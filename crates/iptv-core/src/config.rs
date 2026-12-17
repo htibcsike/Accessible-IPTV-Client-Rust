@@ -41,6 +41,7 @@ fn defaults() -> Map<String, Value> {
     put("playlists", json!([]));
     put("epgs", json!([]));
     put("media_player", json!("Built-in Player"));
+    put("internal_player_backend", json!("vlc"));
     put("custom_player_path", json!(""));
     put(
         "internal_player_buffer_seconds",
@@ -199,6 +200,50 @@ pub struct InternalPlayerSettings {
     pub buffer_seconds: f64,
     pub max_buffer_seconds: f64,
     pub variant_max_mbps: f64,
+}
+
+/// The built-in playback engine choice (spec 0008): which
+/// native backend plays built-in streams. Stored under the
+/// `internal_player_backend` key as a stable, never-translated
+/// token; anything absent or unrecognized means libVLC, so
+/// configs written before the setting existed — and imported
+/// Python configs, which have no such key — keep the behaviour
+/// they always had.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PlayerBackend {
+    #[default]
+    Vlc,
+    Mpv,
+}
+
+impl PlayerBackend {
+    /// Parse a stored config value: only the exact token
+    /// selects MPV.
+    #[must_use]
+    pub fn from_value(value: Option<&Value>) -> Self {
+        match value.and_then(Value::as_str) {
+            Some("mpv") => Self::Mpv,
+            _ => Self::Vlc,
+        }
+    }
+
+    /// The stable config token for this backend.
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Vlc => "vlc",
+            Self::Mpv => "mpv",
+        }
+    }
+
+    /// The engine's display name for menus and announcements.
+    #[must_use]
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            Self::Vlc => "VLC",
+            Self::Mpv => "MPV",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -362,6 +407,14 @@ impl Config {
             .and_then(Value::as_object)
             .and_then(|map| map.get(category))
             .is_none_or(python_truthy)
+    }
+
+    /// The built-in playback engine (spec 0008): the saved
+    /// `internal_player_backend` preference, defaulting to
+    /// libVLC for any absent or unrecognized value.
+    #[must_use]
+    pub fn player_backend(&self) -> PlayerBackend {
+        PlayerBackend::from_value(self.values.get("internal_player_backend"))
     }
 
     /// Python `_apply_internal_player_bounds`, including the legacy
@@ -923,6 +976,8 @@ mod tests {
     fn defaults_carry_the_python_key_set() {
         let config = Config::new();
         assert_eq!(config.string_or("media_player", "?"), "Built-in Player");
+        assert_eq!(config.player_backend(), PlayerBackend::Vlc);
+        assert_eq!(config.raw()["internal_player_backend"], json!("vlc"));
         assert_eq!(config.string_or("language", "?"), "auto");
         assert!(config.favorites().is_empty());
         assert_eq!(
@@ -933,6 +988,31 @@ mod tests {
                 variant_max_mbps: 0.0,
             }
         );
+    }
+
+    #[test]
+    fn player_backend_round_trips_the_mpv_token() {
+        let config = config_from(r#"{"internal_player_backend": "mpv"}"#);
+        assert_eq!(config.player_backend(), PlayerBackend::Mpv);
+        assert_eq!(config.player_backend().as_str(), "mpv");
+        assert_eq!(config.player_backend().display_name(), "MPV");
+        assert_eq!(PlayerBackend::Vlc.as_str(), "vlc");
+    }
+
+    #[test]
+    fn player_backend_unrecognized_values_mean_vlc() {
+        for text in [
+            r#"{"internal_player_backend": "MPV"}"#,
+            r#"{"internal_player_backend": 2}"#,
+            r#"{"internal_player_backend": null}"#,
+            "{}",
+        ] {
+            assert_eq!(
+                config_from(text).player_backend(),
+                PlayerBackend::Vlc,
+                "{text}"
+            );
+        }
     }
 
     #[test]
