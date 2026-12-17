@@ -39,6 +39,7 @@ jobs:
         run: cargo build --release --locked -p iptv-app
 
       - name: Run the MPV live check
+        timeout-minutes: 30
         run: |
           set -o pipefail
           bash tools/mpv-linux-check/run.sh 2>&1 | tee /tmp/mpv-harness-output.txt
@@ -51,7 +52,7 @@ jobs:
         run: |
           esc() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/' | tr -d '\n'; }
           if [ -f /tmp/mpv-harness-output.txt ]; then
-            grep -E "PASS:|FAIL:|RESULT:|NOTE:" /tmp/mpv-harness-output.txt | head -40 | while IFS= read -r line; do
+            grep -E "PASS:|FAIL:|RESULT:|NOTE:|STAGE:" /tmp/mpv-harness-output.txt | head -40 | while IFS= read -r line; do
               echo "::warning::$(printf '%s' "$line" | esc)"
             done
           fi

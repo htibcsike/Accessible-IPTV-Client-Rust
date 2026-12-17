@@ -77,11 +77,12 @@ launch_and_play() {
     return 1
   fi
   sleep 2
-  xdotool windowactivate --sync "$MAIN" key Return
+  timeout 20 xdotool windowactivate --sync "$MAIN" key Return
   return 0
 }
 
 # ---------------- Phase A: no libmpv ----------------
+say "STAGE: phase A"
 if ldconfig -p | grep -q libmpv; then
   say "NOTE: libmpv already present in phase A; the unavailable path is not exercised"
 else
@@ -108,7 +109,8 @@ else
 fi
 
 # ---------------- Phase B: distro libmpv ----------------
-apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2 >"$WORK/apt.log" 2>&1
+say "STAGE: phase B"
+timeout 240 apt-get update -qq; timeout 240 env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2 >"$WORK/apt.log" 2>&1
 if ldconfig -p | grep -q libmpv; then
   pass "phase B: libmpv installed ($(ldconfig -p | grep -o 'libmpv\.so[^ ]*' | head -1))"
 else
@@ -143,9 +145,9 @@ if launch_and_play B; then
   if [ -n "$PLAYER" ]; then
     pass "phase B: player window present"
     xwininfo -root -tree >"$WORK/x-tree.txt" 2>&1
-    import -window "$PLAYER" "$WORK/shot1.png" 2>/dev/null
+    timeout 30 import -window "$PLAYER" "$WORK/shot1.png" 2>/dev/null
     sleep 3
-    import -window "$PLAYER" "$WORK/shot2.png" 2>/dev/null
+    timeout 30 import -window "$PLAYER" "$WORK/shot2.png" 2>/dev/null
     if [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
       # Video area: the window minus the controls at the bottom.
       convert "$WORK/shot1.png" -crop 90%x55%+5%+5% +repage "$WORK/v1.png"
