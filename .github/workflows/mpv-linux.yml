@@ -41,8 +41,12 @@ jobs:
       - name: Run the MPV live check
         timeout-minutes: 30
         run: |
-          set -o pipefail
-          bash tools/mpv-linux-check/run.sh 2>&1 | tee /tmp/mpv-harness-output.txt
+          # Redirect, do not pipe through tee: a background
+          # grandchild inheriting the pipe would hold the step
+          # open after the harness itself has finished.
+          bash tools/mpv-linux-check/run.sh > /tmp/mpv-harness-output.txt 2>&1; ec=$?
+          cat /tmp/mpv-harness-output.txt
+          exit $ec
 
       # The harness's verdict lines and the app logs are small
       # text; emit them as annotations so they can be read back

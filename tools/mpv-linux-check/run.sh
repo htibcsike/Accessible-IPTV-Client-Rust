@@ -102,7 +102,7 @@ launch_and_play() {
 # dismiss it so it cannot sit over the windows under test.
 dismiss_dialogs() {
   local dlg
-  dlg=$(xdotool search --name "Iptv-app Error" 2>/dev/null | head -1)
+  dlg=$(timeout 10 xdotool search --name "Iptv-app Error" 2>/dev/null | head -1)
   if [ -n "$dlg" ]; then
     say "NOTE: dismissed the basic player's video-sink dialog (minimal-container artifact)"
     timeout 10 xdotool windowactivate --sync "$dlg" key Return
@@ -123,7 +123,7 @@ else
     else
       fail "phase A: app died on the unavailable path"
     fi
-    if xdotool search --name "Playing" >/dev/null 2>&1; then
+    if timeout 10 xdotool search --name "Playing" >/dev/null 2>&1; then
       fail "phase A: a Playing window appeared without libmpv"
     else
       pass "phase A: no Playing window without libmpv"
@@ -171,28 +171,29 @@ if launch_and_play B; then
   fi
   PLAYER=""
   for _ in $(seq 1 15); do
-    PLAYER=$(xdotool search --name "Player" 2>/dev/null | head -1)
+    PLAYER=$(timeout 10 xdotool search --name "Player" 2>/dev/null | head -1)
     [ -n "$PLAYER" ] && break
     sleep 1
   done
   if [ -n "$PLAYER" ]; then
     pass "phase B: player window present"
-    xwininfo -root -tree >"$WORK/x-tree.txt" 2>&1
+    timeout 15 xwininfo -root -tree >"$WORK/x-tree.txt" 2>&1
     if grep -q '"mpv"' "$WORK/x-tree.txt"; then
       pass "phase B: an mpv rendering window sits in the player window"
     else
       fail "phase B: no mpv rendering window in the window tree"
     fi
+    say "STAGE: phase B screenshots"
     timeout 30 import -window "$PLAYER" "$WORK/shot1.png" 2>/dev/null
     sleep 3
     timeout 30 import -window "$PLAYER" "$WORK/shot2.png" 2>/dev/null
     if [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
       # The video strip: the top band of the player window,
       # above the seek bar and the controls.
-      convert "$WORK/shot1.png" -crop 94%x29%+3%+12% +repage "$WORK/v1.png"
-      convert "$WORK/shot2.png" -crop 94%x29%+3%+12% +repage "$WORK/v2.png"
-      MEAN=$(identify -format "%[mean]" "$WORK/v1.png")
-      CHANGED=$(compare -metric AE -fuzz 10% "$WORK/v1.png" "$WORK/v2.png" null: 2>&1)
+      timeout 30 convert "$WORK/shot1.png" -crop 94%x29%+3%+12% +repage "$WORK/v1.png"
+      timeout 30 convert "$WORK/shot2.png" -crop 94%x29%+3%+12% +repage "$WORK/v2.png"
+      MEAN=$(timeout 15 identify -format "%[mean]" "$WORK/v1.png")
+      CHANGED=$(timeout 30 compare -metric AE -fuzz 10% "$WORK/v1.png" "$WORK/v2.png" null: 2>&1)
       say "phase B: video-strip mean=$MEAN changed-pixels=$CHANGED"
       awk "BEGIN{exit !($MEAN > 3000)}" && pass "phase B: video strip is not black" \
         || fail "phase B: video strip is black (mean $MEAN)"
@@ -201,9 +202,10 @@ if launch_and_play B; then
     else
       fail "phase B: could not capture the player window"
     fi
-    xdotool windowclose "$PLAYER"
+    say "STAGE: phase B stop"
+    timeout 10 xdotool windowclose "$PLAYER"
     sleep 3
-    if xdotool search --name "Player" >/dev/null 2>&1; then
+    if timeout 10 xdotool search --name "Player" >/dev/null 2>&1; then
       fail "phase B: player window still open after close (stop)"
     else
       pass "phase B: stop via player close"
