@@ -1,6 +1,6 @@
 [package]
 name = "iptv-mpv"
-version = "0.4.69"
+version = "0.4.70"
 edition = "2021"
 rust-version = "1.97.1"
 description = "Runtime-loaded libmpv playback engine (experimental, spec 0008) for Accessible IPTV Client."
