@@ -446,6 +446,19 @@ fn tr(text: &str) -> String {
     )
 }
 
+/// Translate a template carrying positional `{}` placeholders,
+/// then fill them in order. A few catalogue templates use `{}`
+/// rather than a named placeholder; the lookup still has to
+/// happen before interpolation or the string can never match
+/// (PR #218).
+fn tr_pos(template: &str, values: &[&str]) -> String {
+    let mut out = tr(template);
+    for value in values {
+        out = out.replacen("{}", value, 1);
+    }
+    out
+}
+
 /// Translate a template, then fill its `{name}` placeholders.
 /// Formatting before lookup (the old `tr(&format!(...))` shape) can
 /// never match a catalogue template, so dynamic messages always go
@@ -2440,8 +2453,9 @@ fn bind_completion(frame: Frame, wiring: &Wiring, controls: Controls) {
             Some(BrowseEvent::Loaded { stale_sources }) => {
                 // B12: name the sources showing retained channels.
                 for source in &stale_sources {
-                    status.set_label(&format!(
-                        "{source} could not be loaded; showing its previous channels."
+                    status.set_label(&trf(
+                        "{source} could not be loaded; showing its previous channels.",
+                        &[("source", source.as_str())],
                     ));
                 }
                 // B09: playlist-header guides join the guide load.
@@ -8381,7 +8395,15 @@ fn menu_delete_if_present(menu: &Menu, id: i32) {
 }
 
 fn menu_add(menu: &Menu, id: i32, label: &str, help: &str, kind: ItemKind) {
-    menu.append(id, &tr(label), &tr(help), kind);
+    // A label may already carry its shortcut after a tab (the
+    // menu_label shape); only the text before the tab is a
+    // catalogue key, so translate that part alone and keep the
+    // shortcut verbatim (PR #218).
+    let text = match label.split_once('\t') {
+        Some((head, shortcut)) => format!("{}\t{shortcut}", tr(head)),
+        None => tr(label),
+    };
+    menu.append(id, &text, &tr(help), kind);
 }
 
 /// Build the full Python-parity menu tree (File, Player, View,
@@ -8390,9 +8412,14 @@ fn menu_add(menu: &Menu, id: i32, label: &str, help: &str, kind: ItemKind) {
 /// as the audit prescribes.
 /// A menu label carrying the command's effective shortcut, when set.
 fn menu_label(keys: &std::collections::BTreeMap<String, String>, text: &str, name: &str) -> String {
+    // Translate the label first, then append the effective
+    // shortcut: the combined string is not a catalogue key, so a
+    // lookup after appending can never match (PR #218). The
+    // mnemonic rides with the label, the shortcut stays verbatim.
+    let label = tr(text);
     match keys.get(name) {
-        Some(k) if !k.is_empty() => format!("{text}\t{k}"),
-        _ => text.to_string(),
+        Some(k) if !k.is_empty() => format!("{label}\t{k}"),
+        _ => label,
     }
 }
 
@@ -13185,8 +13212,9 @@ fn deliver_vlc_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status
         apply_engine_to_playback_menu(player);
         let state = player.borrow();
         if let Some(error) = &state.vlc_error {
-            status.set_label(&format!(
-                "The full player could not play this stream ({error}); basic player in use."
+            status.set_label(&trf(
+                "The full player could not play this stream ({error}); basic player in use.",
+                &[("error", error.as_str())],
             ));
         }
     } else {
@@ -31271,7 +31299,10 @@ fn finish_staged_download(
                 row.destination = settled_path.to_string_lossy().into_owned();
             }
         }
-        status.set_label(&format!("Download finished: {}", staged.programme.title));
+        status.set_label(&trf(
+            "Download finished: {name}",
+            &[("name", &staged.programme.title)],
+        ));
         // N15: Python confirms a finished download in a box
         // (queued behind any open modal, N18).
         let path = settled_path.to_string_lossy().into_owned();
@@ -31298,7 +31329,7 @@ fn finish_staged_download(
     } else if unusable_output {
         let _ = std::fs::remove_file(&finished.out_path);
         set_row(wiring, "Failed: nothing was recorded".to_string(), true);
-        status.set_label(&format!("Download failed: {}", staged.programme.title));
+        status.set_label(&tr_pos("Download failed: {}", &[&staged.programme.title]));
         let path = staged.final_path.to_string_lossy().into_owned();
         show_or_queue_notification(
             frame,
@@ -31320,7 +31351,7 @@ fn finish_staged_download(
             "Failed"
         };
         set_row(wiring, reason.to_string(), true);
-        status.set_label(&format!("Download failed: {}", staged.programme.title));
+        status.set_label(&tr_pos("Download failed: {}", &[&staged.programme.title]));
         if !finished.success {
             report_download_failure(frame, &staged, finished);
         }
@@ -31353,7 +31384,10 @@ fn finish_truncated_download(
         row.done = true;
     }
     drop(rows);
-    status.set_label(&format!("Download ended early: {}", staged.programme.title));
+    status.set_label(&tr_pos(
+        "Download ended early: {}",
+        &[&staged.programme.title],
+    ));
     let path = staged.final_path.to_string_lossy().into_owned();
     let message = trf(
         "Download ended early:\n{path}\n\nOnly {written} of {expected} arrived before the provider closed the connection. The incomplete file was kept.",
@@ -31938,7 +31972,7 @@ fn start_account_lookup(ui: &AccountInfoUi, force: bool) {
     }
     ui.details.set_value("Checking account, please wait...");
     ui.status
-        .set_label(&format!("Checking {}...", account.label()));
+        .set_label(&tr_pos("Checking {}...", &[&account.label()]));
     ui.refresh.enable(false);
     let sender = ui.sender.clone();
     std::thread::spawn(move || {
@@ -33129,7 +33163,10 @@ fn suffix_result_matches(
 
 #[cfg(test)]
 mod tests {
-    use super::{mask_url_credentials, update_handoff_decision, UpdateHandoff};
+    use super::{
+        mask_url_credentials, menu_label, set_translator, tr_pos, trf, update_handoff_decision,
+        I18n, UpdateHandoff,
+    };
 
     #[test]
     fn source_url_credentials_are_masked_for_display() {
@@ -33557,6 +33594,64 @@ mod tests {
         );
         i18n.set_language("en");
         assert_eq!(i18n.gettext("Cancel"), "Cancel");
+    }
+
+    #[test]
+    fn menu_and_status_templates_translate_before_interpolation() {
+        // PR #218: a menu label must be looked up before its
+        // shortcut is appended, and a status template before its
+        // values are interpolated; a pre-formatted string can
+        // never match a catalogue key, so both orders pin here
+        // against the real Hungarian catalogue.
+        let mut i18n = I18n::default();
+        i18n.set_language("hu");
+        set_translator(&i18n);
+        let mut keys = std::collections::BTreeMap::new();
+        keys.insert("exit".to_string(), "Ctrl+Q".to_string());
+        assert_eq!(
+            menu_label(&keys, "E&xit", "exit"),
+            "&Kil\u{e9}p\u{e9}s\tCtrl+Q"
+        );
+        // A cleared shortcut leaves the translated label alone.
+        keys.insert("exit".to_string(), String::new());
+        assert_eq!(menu_label(&keys, "E&xit", "exit"), "&Kil\u{e9}p\u{e9}s");
+        // No shortcut configured: the translated label, bare.
+        assert_eq!(
+            menu_label(&keys, "&Playlist Manager", "playlist_manager"),
+            "&Lej\u{e1}tsz\u{e1}si lista kezel\u{e9}se"
+        );
+        // Named-placeholder status templates fill after lookup.
+        assert_eq!(
+            trf(
+                "{source} could not be loaded; showing its previous channels.",
+                &[("source", "HBO")]
+            ),
+            "Nem siker\u{fc}lt bet\u{f6}lteni a k\u{f6}vetkez\u{151} forr\u{e1}st: HBO. Az ehhez a forr\u{e1}shoz kor\u{e1}bban bet\u{f6}lt\u{f6}tt csatorn\u{e1}k jelennek meg."
+        );
+        assert_eq!(
+            trf(
+                "The full player could not play this stream ({error}); basic player in use.",
+                &[("error", "no module")]
+            ),
+            "A teljes \u{e9}rt\u{e9}k\u{171} lej\u{e1}tsz\u{f3}val nem siker\u{fc}lt elind\u{ed}tani az ad\u{e1}st (no module); a program az egyszer\u{171} v\u{e1}ltozatot haszn\u{e1}lja."
+        );
+        assert_eq!(
+            trf("Download finished: {name}", &[("name", "Show")]),
+            "Let\u{f6}lt\u{e9}s befejezve: Show"
+        );
+        // Positional-placeholder templates likewise.
+        assert_eq!(
+            tr_pos("Download failed: {}", &["Show"]),
+            "Sikertelen let\u{f6}lt\u{e9}s: Show"
+        );
+        assert_eq!(
+            tr_pos("Download ended early: {}", &["Show"]),
+            "A let\u{f6}lt\u{e9}s id\u{151} el\u{151}tt befejez\u{151}d\u{f6}tt: Show"
+        );
+        // Leave the shared translator in English for other tests.
+        let mut en = I18n::default();
+        en.set_language("en");
+        set_translator(&en);
     }
 
     #[test]
