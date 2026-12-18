@@ -10947,47 +10947,97 @@ fn menu_custom_player(wiring: &Wiring, frame: Frame, status: Status) {
     status.set_label("Custom player set.");
 }
 
-/// Options > Export Settings...: copy the config file out.
-/// Ask for a settings-backup password (Python's flow): a
-/// masked entry dialog captioned "Settings Backup"; empty is
-/// an error, and export confirms with a second entry.
-fn backup_password(frame: Frame, confirm: bool) -> Option<String> {
-    let dialog = TextEntryDialog::builder(
-        &frame,
-        "Enter a password for the settings backup:",
-        "Settings Backup",
-    )
-    .password()
-    .build();
-    if dialog.show_modal_tracked() != ID_OK {
-        return None;
+/// Which settings-backup password is being asked for. The three
+/// workflows must never share one ambiguous prompt (Tibor,
+/// 2026-12-18): creating a password for an export, creating one
+/// for the pre-import recovery copy, and entering the existing
+/// password of a backup being imported are different acts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BackupPasswordKind {
+    NewExport,
+    NewRecovery,
+    ExistingImport,
+}
+
+impl BackupPasswordKind {
+    fn title(self) -> String {
+        match self {
+            Self::NewExport => tr("Export Settings"),
+            Self::NewRecovery => tr("Settings Backup"),
+            Self::ExistingImport => tr("Import Settings"),
+        }
     }
-    let password = dialog.get_value().unwrap_or_default();
-    if password.is_empty() {
-        let _ = MessageDialog::builder(&frame, "A backup password is required.", "Settings Backup")
-            .with_style(MessageDialogStyle::OK)
+
+    fn prompt(self) -> String {
+        match self {
+            Self::NewExport => tr(
+                "Create a new password for the exported settings backup. You will need this password to import it:",
+            ),
+            Self::NewRecovery => tr(
+                "Create a new password for the recovery copy of your current settings. You will need this password if you restore the recovery copy:",
+            ),
+            Self::ExistingImport => {
+                tr("Enter the existing password for the settings backup you are importing:")
+            }
+        }
+    }
+
+    fn confirm_prompt(self) -> Option<String> {
+        match self {
+            Self::NewExport => Some(tr("Enter the new export password again:")),
+            Self::NewRecovery => Some(tr("Enter the new recovery-copy password again:")),
+            Self::ExistingImport => None,
+        }
+    }
+}
+
+/// Ask for a settings-backup password: a localized, operation-
+/// specific masked entry. Empty or mismatched input explains
+/// itself and asks again; only an explicit Cancel abandons the
+/// workflow, and cancelling leaves current settings untouched.
+/// New passwords (export, recovery copy) are confirmed with a
+/// second entry; an existing import password is not.
+fn backup_password(frame: Frame, kind: BackupPasswordKind) -> Option<String> {
+    loop {
+        let dialog = TextEntryDialog::builder(&frame, &kind.prompt(), &kind.title())
+            .password()
+            .build();
+        if dialog.show_modal_tracked() != ID_OK {
+            return None;
+        }
+        let password = dialog.get_value().unwrap_or_default();
+        if password.is_empty() {
+            let _ = MessageDialog::builder(
+                &frame,
+                &tr("A backup password is required."),
+                &kind.title(),
+            )
+            .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconWarning)
             .build()
             .show_modal_tracked();
-        return None;
-    }
-    if confirm {
-        let verify =
-            TextEntryDialog::builder(&frame, "Enter the password again:", "Settings Backup")
+            continue;
+        }
+        if let Some(confirm_prompt) = kind.confirm_prompt() {
+            let verify = TextEntryDialog::builder(&frame, &confirm_prompt, &kind.title())
                 .password()
                 .build();
-        if verify.show_modal_tracked() != ID_OK {
-            return None;
+            if verify.show_modal_tracked() != ID_OK {
+                return None;
+            }
+            if verify.get_value().unwrap_or_default() != password {
+                let _ = MessageDialog::builder(
+                    &frame,
+                    &tr("The passwords do not match."),
+                    &kind.title(),
+                )
+                .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconWarning)
+                .build()
+                .show_modal_tracked();
+                continue;
+            }
         }
-        if verify.get_value().unwrap_or_default() != password {
-            let _ =
-                MessageDialog::builder(&frame, "The passwords do not match.", "Settings Backup")
-                    .with_style(MessageDialogStyle::OK)
-                    .build()
-                    .show_modal_tracked();
-            return None;
-        }
+        return Some(password);
     }
-    Some(password)
 }
 
 /// The settings, schedule, reminders and saved-search history a full
@@ -11017,7 +11067,7 @@ fn restore_targets(wiring: &Wiring) -> iptv_core::settings_backup::RestoreTarget
 /// v2 format, interchangeable with the Python client) after the
 /// two-entry password prompt.
 fn menu_export_settings(wiring: &Wiring, frame: Frame, status: Status) {
-    let Some(password) = backup_password(frame, true) else {
+    let Some(password) = backup_password(frame, BackupPasswordKind::NewExport) else {
         return;
     };
     let dialog = FileDialog::builder(&frame)
@@ -11162,10 +11212,22 @@ fn catchup_preparation_in_flight(wiring: &Wiring, key: &str) -> bool {
 /// saved path; any failure sets the status and returns None
 /// with the settings untouched.
 fn make_recovery_copy(wiring: &Wiring, frame: Frame, status: Status) -> Option<String> {
-    let recovery_password = backup_password(frame, true)?;
+    // Explain the recovery step before asking for its password:
+    // an unexplained password prompt reads as a settings gate.
+    let explanation = MessageDialog::builder(
+        &frame,
+        &tr("Before importing, a verified encrypted recovery copy of your current settings will be saved where you choose. You will create a new password for that recovery copy, then choose the backup to import. Cancelling leaves your settings unchanged."),
+        &tr("Import Settings"),
+    )
+    .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconInformation)
+    .build();
+    if explanation.show_modal_tracked() != ID_OK {
+        return None;
+    }
+    let recovery_password = backup_password(frame, BackupPasswordKind::NewRecovery)?;
     let stamp = chrono::Local::now().format("%Y-%m-%d %H-%M-%S").to_string();
     let save = FileDialog::builder(&frame)
-        .with_message("Save a Recovery Copy of Your Current Settings First")
+        .with_message(&tr("Save a Recovery Copy of Your Current Settings First"))
         .with_default_file(&format!("settings-recovery-{stamp}.aiptv"))
         .with_wildcard("Accessible IPTV backup (*.aiptv)|*.aiptv|All files (*.*)|*.*")
         .with_style(FileDialogStyle::Save | FileDialogStyle::OverwritePrompt)
@@ -11204,12 +11266,14 @@ fn make_recovery_copy(wiring: &Wiring, frame: Frame, status: Status) -> Option<S
             .is_ok_and(|restored| restored["config"] == config)
     });
     if !verified {
-        status.set_label(
+        status.set_label(&tr(
             "Import stopped: the recovery copy could not be verified after writing. Your settings are unchanged.",
-        );
+        ));
         return None;
     }
-    status.set_label("Recovery copy saved and verified. Now choose the backup to import.");
+    status.set_label(&tr(
+        "Recovery copy saved and verified. Now choose the backup to import.",
+    ));
     Some(recovery_path)
 }
 
@@ -11233,7 +11297,7 @@ fn menu_import_settings(wiring: &Wiring, frame: Frame, status: Status) {
         return;
     };
     let dialog = FileDialog::builder(&frame)
-        .with_message("Import Settings")
+        .with_message(&tr("Import Settings"))
         .with_wildcard("Accessible IPTV backup (*.aiptv)|*.aiptv|All files (*.*)|*.*")
         .with_style(FileDialogStyle::Open | FileDialogStyle::FileMustExist)
         .build();
@@ -11243,7 +11307,7 @@ fn menu_import_settings(wiring: &Wiring, frame: Frame, status: Status) {
     let Some(path) = dialog.get_path() else {
         return;
     };
-    let Some(password) = backup_password(frame, false) else {
+    let Some(password) = backup_password(frame, BackupPasswordKind::ExistingImport) else {
         return;
     };
     let Ok(bytes) = std::fs::read(&path) else {
@@ -11529,36 +11593,110 @@ fn maybe_auto_check_updates(wiring: &Wiring) {
     }
 }
 
+/// Find the next/previous guide match from the caret, select
+/// it, and say so (Python `UserGuideDialog.find`): F3 and
+/// Shift+F3 walk matches from the current position instead of
+/// always landing on the first.
+fn guide_find(
+    guide: &Rc<RefCell<Guide>>,
+    toc: ListBox,
+    body: TextCtrl,
+    find_box: TextCtrl,
+    status: Status,
+    forward: bool,
+) {
+    let query = find_box.get_value();
+    if query.trim().is_empty() {
+        status.set_label(&tr("Type something to find first."));
+        find_box.set_focus();
+        return;
+    }
+    let guide = guide.borrow();
+    let (selection_start, selection_end) = body.get_selection();
+    let caret = usize::try_from(if forward {
+        selection_end
+    } else {
+        selection_start
+    })
+    .unwrap_or(0);
+    match iptv_core::guide::find_guide_match(&guide.text, &guide.language, &query, caret, forward) {
+        Some((match_start, match_end)) => {
+            body.set_focus();
+            body.set_insertion_point(i64::try_from(match_start).unwrap_or(0));
+            body.set_selection(
+                i64::try_from(match_start).unwrap_or(0),
+                i64::try_from(match_end).unwrap_or(0),
+            );
+            if let Some(section) = guide.section_at(match_start) {
+                if let Some(index) = guide.sections.iter().position(|s| s.start == section.start) {
+                    toc.set_selection(u32::try_from(index).unwrap_or(0), true);
+                }
+            }
+            status.set_label(&trf("Found \"{query}\".", &[("query", query.trim())]));
+        }
+        None => {
+            status.set_label(&trf("Cannot find \"{query}\".", &[("query", query.trim())]));
+        }
+    }
+}
+
 /// Build the guide window once and keep it (closing hides it).
+/// Layout mirrors Python's `UserGuideDialog`: contents and
+/// document side by side (document taking three quarters), a
+/// Find row and a status row below, in a resizable frame with
+/// a useful minimum size. Without a sizer the controls kept
+/// their default size and the document wrapped at a few words
+/// per line (Tibor, 2026-12-18).
 fn ensure_guide_ui(slot: &Rc<RefCell<Option<GuideUi>>>) -> GuideUi {
     if let Some(ui) = slot.borrow().as_ref() {
         return ui.clone();
     }
     let frame = Frame::builder()
-        .with_title("User Guide")
-        .with_size(Size::new(760, 560))
+        .with_title(&tr("User Guide"))
+        .with_size(Size::new(820, 580))
         .build();
     frame.set_accessibility_label(&tr("User Guide"));
+    frame.set_min_size(Size::new(520, 380));
     bind_escape_hide(frame);
     let panel = Panel::builder(&frame).build();
+    // Each label is created immediately before its control: on
+    // MSW that adjacent static text names the control aloud.
+    let toc_label = StaticText::builder(&panel)
+        .with_label(&tr("Topics"))
+        .build();
     let toc = ListBox::builder(&panel).build();
     toc.set_accessibility_label(&tr("Table of contents"));
+    let body_label = StaticText::builder(&panel)
+        .with_label(&tr("Guide text"))
+        .build();
+    // Rich2, like Python's guide text: on Windows a plain edit
+    // counts each line break twice in caret positions, so
+    // section and Find jumps would land early by one character
+    // per preceding line. Rich2 positions equal string offsets.
     let body = TextCtrl::builder(&panel)
-        .with_style(TextCtrlStyle::ReadOnly | TextCtrlStyle::MultiLine)
+        .with_style(
+            TextCtrlStyle::ReadOnly
+                | TextCtrlStyle::MultiLine
+                | TextCtrlStyle::WordWrap
+                | TextCtrlStyle::Rich2,
+        )
         .build();
     body.set_accessibility_label(&tr("Guide text"));
-    let find_label = StaticText::builder(&panel).with_label("Find").build();
-    let _ = find_label;
-    let find_box = TextCtrl::builder(&panel).build();
+    let find_label = StaticText::builder(&panel).with_label(&tr("Find")).build();
+    let find_box = TextCtrl::builder(&panel)
+        .with_style(TextCtrlStyle::ProcessEnter)
+        .build();
     find_box.set_accessibility_label(&tr("Find in guide"));
-    let find_button = Button::builder(&panel).with_label("Fin&d").build();
-    find_button.set_accessibility_label(&tr("Find"));
+    let find_button = Button::builder(&panel).with_label(&tr("Find Next")).build();
+    find_button.set_accessibility_label(&tr("Find Next"));
+    let close_button = Button::builder(&panel).with_label(&tr("Close")).build();
+    close_button.set_accessibility_label(&tr("Close"));
     let status_label = StaticText::builder(&panel)
-        .with_label("Guide status")
+        .with_label(&tr("Guide status"))
         .build();
     let details = TextCtrl::builder(&panel)
         .with_style(TextCtrlStyle::ReadOnly | TextCtrlStyle::MultiLine)
-        .with_value("The guide has not been opened yet.")
+        .with_value(&tr("The guide has not been opened yet."))
         .build();
     details.set_accessibility_label(&tr("Guide status"));
     let status = Status {
@@ -11566,6 +11704,33 @@ fn ensure_guide_ui(slot: &Rc<RefCell<Option<GuideUi>>>) -> GuideUi {
         details,
         bar: None,
     };
+    // The status carriers stay hidden, like the main window's:
+    // they exist for screen-reader announcement, not layout.
+    status_label.hide();
+    details.hide();
+
+    let left = BoxSizer::builder(Orientation::Vertical).build();
+    left.add(&toc_label, 0, SizerFlag::All, 4);
+    left.add(&toc, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    let right = BoxSizer::builder(Orientation::Vertical).build();
+    right.add(&body_label, 0, SizerFlag::All, 4);
+    right.add(&body, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    let columns = BoxSizer::builder(Orientation::Horizontal).build();
+    columns.add_sizer(&left, 1, SizerFlag::Expand, 0);
+    columns.add_sizer(&right, 3, SizerFlag::Expand, 0);
+    let find_row = BoxSizer::builder(Orientation::Horizontal).build();
+    find_row.add(&find_label, 0, SizerFlag::All, 4);
+    find_row.add(&find_box, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    find_row.add(&find_button, 0, SizerFlag::All, 4);
+    find_row.add(&close_button, 0, SizerFlag::All, 4);
+    let layout = BoxSizer::builder(Orientation::Vertical).build();
+    layout.add_sizer(&columns, 1, SizerFlag::Expand | SizerFlag::All, 6);
+    layout.add_sizer(&find_row, 0, SizerFlag::Expand | SizerFlag::All, 6);
+    panel.set_sizer(layout, true);
+    let frame_layout = BoxSizer::builder(Orientation::Vertical).build();
+    frame_layout.add(&panel, 1, SizerFlag::Expand, 0);
+    frame.set_sizer(frame_layout, true);
+
     let guide = Rc::new(RefCell::new(iptv_core::guide::load_guide(None, None)));
     let ui = GuideUi {
         frame,
@@ -11574,51 +11739,7 @@ fn ensure_guide_ui(slot: &Rc<RefCell<Option<GuideUi>>>) -> GuideUi {
         status,
         guide,
     };
-    {
-        let guide = Rc::clone(&ui.guide);
-        toc.bind_internal(EventType::COMMAND_LISTBOX_SELECTED, move |event| {
-            event.skip(true);
-            let Some(selection) = toc.get_selection() else {
-                return;
-            };
-            let guide = guide.borrow();
-            if let Some(section) = guide.sections.get(selection as usize) {
-                body.set_insertion_point(i64::try_from(section.start).unwrap_or(0));
-                body.set_selection(
-                    i64::try_from(section.start).unwrap_or(0),
-                    i64::try_from(section.start).unwrap_or(0),
-                );
-                body.set_focus();
-            }
-        });
-    }
-    {
-        let guide = Rc::clone(&ui.guide);
-        find_button.on_click(move |_| {
-            let query = find_box.get_value();
-            if query.trim().is_empty() {
-                status.set_label("Type something to find first.");
-                return;
-            }
-            let guide = guide.borrow();
-            // Python PR #56: fold without changing length, so
-            // the caret lands on the match in the original text;
-            // a Turkish guide folds its I pairs within themselves.
-            let haystack = iptv_core::guide::fold_guide_text(&guide.text, &guide.language);
-            let needle = iptv_core::guide::fold_guide_text(&query, &guide.language);
-            match haystack.find(&needle) {
-                Some(byte_index) => {
-                    let char_index = haystack[..byte_index].chars().count();
-                    body.set_insertion_point(i64::try_from(char_index).unwrap_or(0));
-                    body.set_focus();
-                    status.set_label(&trf("Found \"{query}\".", &[("query", &query)]));
-                }
-                None => {
-                    status.set_label(&trf("Cannot find \"{query}\".", &[("query", &query)]));
-                }
-            }
-        });
-    }
+    bind_guide_events(&ui, find_box, find_button, close_button);
     {
         let frame_hide = frame;
         frame.on_close(move |event| {
@@ -11630,8 +11751,139 @@ fn ensure_guide_ui(slot: &Rc<RefCell<Option<GuideUi>>>) -> GuideUi {
     ui
 }
 
+/// Guide window keyboard and control bindings: Topics arrows,
+/// Enter/double-click into the text, Find Next, Close, and the
+/// documented Ctrl+F / F3 / Shift+F3 / F1 keys.
+fn bind_guide_events(ui: &GuideUi, find_box: TextCtrl, find_button: Button, close_button: Button) {
+    let (frame, toc, body, status) = (ui.frame, ui.toc, ui.body, ui.status);
+    {
+        // Arrowing through Topics moves the text to that section
+        // without taking focus, as the guide documents; Enter
+        // (or double-click) goes into the text.
+        let guide = Rc::clone(&ui.guide);
+        toc.bind_internal(EventType::COMMAND_LISTBOX_SELECTED, move |event| {
+            event.skip(true);
+            let Some(selection) = toc.get_selection() else {
+                return;
+            };
+            let guide = guide.borrow();
+            if let Some(section) = guide.sections.get(selection as usize) {
+                let start = i64::try_from(section.start).unwrap_or(0);
+                body.set_insertion_point(start);
+                body.set_selection(start, start);
+            }
+        });
+    }
+    {
+        let guide = Rc::clone(&ui.guide);
+        toc.bind_internal(EventType::COMMAND_LISTBOX_DOUBLECLICKED, move |event| {
+            event.skip(true);
+            let Some(selection) = toc.get_selection() else {
+                return;
+            };
+            let guide = guide.borrow();
+            if let Some(section) = guide.sections.get(selection as usize) {
+                let start = i64::try_from(section.start).unwrap_or(0);
+                body.set_insertion_point(start);
+                body.set_selection(start, start);
+                body.set_focus();
+            }
+        });
+    }
+    toc.bind_internal(EventType::KEY_DOWN, move |event| {
+        if matches!(event.get_key_code(), Some(13 | 370)) {
+            body.set_focus();
+            event.skip(false);
+        } else {
+            event.skip(true);
+        }
+    });
+    {
+        // Returning to Topics selects the section the caret is
+        // in (Python does the same on focus), so the list never
+        // claims a section the reader has moved past. Selection
+        // only: the caret itself does not move.
+        let guide = Rc::clone(&ui.guide);
+        toc.bind_internal(EventType::SET_FOCUS, move |event| {
+            event.skip(true);
+            let caret = usize::try_from(body.get_insertion_point()).unwrap_or(0);
+            let guide = guide.borrow();
+            if let Some(section) = guide.section_at(caret) {
+                if let Some(index) = guide.sections.iter().position(|s| s.start == section.start) {
+                    toc.set_selection(u32::try_from(index).unwrap_or(0), true);
+                }
+            }
+        });
+    }
+    {
+        let guide = Rc::clone(&ui.guide);
+        find_button.on_click(move |_| {
+            guide_find(&guide, toc, body, find_box, status, true);
+        });
+    }
+    close_button.on_click(move |_| {
+        frame.hide();
+    });
+    {
+        let guide = Rc::clone(&ui.guide);
+        find_box.on_text_enter(move |_| {
+            guide_find(&guide, toc, body, find_box, status, true);
+        });
+    }
+    bind_guide_keys(ui, find_box);
+}
+
+/// Documented guide keys, wherever focus sits in the window:
+/// Ctrl+F to Find, F3 / Shift+F3 next/previous match, F1 back
+/// to "Using this guide".
+fn bind_guide_keys(ui: &GuideUi, find_box: TextCtrl) {
+    let (frame, toc, body, status) = (ui.frame, ui.toc, ui.body, ui.status);
+    {
+        let guide = Rc::clone(&ui.guide);
+        frame.bind_internal(EventType::CHAR_HOOK, move |event| {
+            let label = key_event_label(event);
+            match label.as_deref() {
+                Some("Ctrl+F") => {
+                    find_box.set_focus();
+                    find_box.select_all();
+                    event.skip(false);
+                }
+                Some("F3") => {
+                    guide_find(&guide, toc, body, find_box, status, true);
+                    event.skip(false);
+                }
+                Some("Shift+F3") => {
+                    guide_find(&guide, toc, body, find_box, status, false);
+                    event.skip(false);
+                }
+                Some("F1") => {
+                    let guide = guide.borrow();
+                    if let Some(section) = guide.find(iptv_core::guide::HELP_TOPIC).cloned() {
+                        let index = guide.sections.iter().position(|s| s.start == section.start);
+                        drop(guide);
+                        let start = i64::try_from(section.start).unwrap_or(0);
+                        body.set_insertion_point(start);
+                        body.set_selection(start, start);
+                        if let Some(index) = index {
+                            toc.set_selection(u32::try_from(index).unwrap_or(0), true);
+                        }
+                        body.set_focus();
+                    }
+                    event.skip(false);
+                }
+                _ => event.skip(true),
+            }
+        });
+    }
+}
+
 /// Put a guide into the window: text, contents, spoken status.
+/// Reopening preserves the reading position (caret and its
+/// section) when the text is unchanged; a contextual F1 topic
+/// moves the caret afterwards via `move_caret`.
 fn show_guide(ui: &GuideUi, guide: Guide) {
+    let caret = usize::try_from(ui.body.get_insertion_point()).unwrap_or(0);
+    let same_text = ui.guide.borrow().text == guide.text;
     let titles: Vec<String> = guide
         .sections
         .iter()
@@ -11640,8 +11892,19 @@ fn show_guide(ui: &GuideUi, guide: Guide) {
     ui.body.change_value(&guide.text);
     let refs: Vec<&str> = titles.iter().map(String::as_str).collect();
     ui.toc.set_items(&refs);
-    if !refs.is_empty() {
-        ui.toc.set_selection(0, true);
+    let restore = if same_text {
+        caret.min(guide.text.chars().count())
+    } else {
+        0
+    };
+    let restore_i64 = i64::try_from(restore).unwrap_or(0);
+    ui.body.set_insertion_point(restore_i64);
+    ui.body.set_selection(restore_i64, restore_i64);
+    if let Some(section) = guide.section_at(restore) {
+        if let Some(index) = guide.sections.iter().position(|s| s.start == section.start) {
+            ui.toc
+                .set_selection(u32::try_from(index).unwrap_or(0), true);
+        }
     }
     ui.status.set_label(&trf(
         "User Guide ({language}). {count} sections. Choose a section, or use Find.",
@@ -11653,10 +11916,22 @@ fn show_guide(ui: &GuideUi, guide: Guide) {
     *ui.guide.borrow_mut() = guide;
 }
 
-/// Move the guide text caret to a section.
+/// Move the guide text caret to a section, keeping the
+/// contents selection in step.
 fn move_caret(ui: &GuideUi, section: &iptv_core::guide::Section) {
-    ui.body
-        .set_insertion_point(i64::try_from(section.start).unwrap_or(0));
+    let start = i64::try_from(section.start).unwrap_or(0);
+    ui.body.set_insertion_point(start);
+    ui.body.set_selection(start, start);
+    if let Some(index) = ui
+        .guide
+        .borrow()
+        .sections
+        .iter()
+        .position(|s| s.start == section.start)
+    {
+        ui.toc
+            .set_selection(u32::try_from(index).unwrap_or(0), true);
+    }
 }
 
 /// Context menu command ids on the Channels list (G3).
@@ -33758,6 +34033,8 @@ mod tests {
             KEYBOARD_SHORTCUTS,
             ABOUT,
             ASSIGN_GUIDE,
+            EXPORT_SETTINGS,
+            IMPORT_SETTINGS,
         ] {
             assert!(!player.contains(&id), "{id} in player radio range");
             assert!(!engine.contains(&id), "{id} in engine radio range");

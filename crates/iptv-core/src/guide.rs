@@ -71,6 +71,50 @@ impl Guide {
     }
 }
 
+/// The next (or previous) match of `query` in the guide text,
+/// as character offsets `(start, end)`, searching from
+/// `from_char` and wrapping round the document (Python
+/// `UserGuideDialog.find`, which searches from the selection
+/// end forward and the selection start backward, so repeated
+/// F3 walks matches instead of landing on the same one).
+/// Folding preserves length, so offsets index the original.
+#[must_use]
+pub fn find_guide_match(
+    text: &str,
+    language: &str,
+    query: &str,
+    from_char: usize,
+    forward: bool,
+) -> Option<(usize, usize)> {
+    let needle = fold_guide_text(query.trim(), language);
+    if needle.is_empty() {
+        return None;
+    }
+    let haystack = fold_guide_text(text, language);
+    let needle_chars = needle.chars().count();
+    // Byte offset of a character offset, clamped to the end.
+    let byte_at = |char_index: usize| -> usize {
+        haystack
+            .char_indices()
+            .nth(char_index)
+            .map_or(haystack.len(), |(byte, _)| byte)
+    };
+    let found = if forward {
+        let start_byte = byte_at(from_char.min(haystack.chars().count()));
+        haystack[start_byte..]
+            .find(&needle)
+            .map(|rel| start_byte + rel)
+            .or_else(|| haystack.find(&needle))
+    } else {
+        let end_byte = byte_at(from_char);
+        haystack[..end_byte]
+            .rfind(&needle)
+            .or_else(|| haystack.rfind(&needle))
+    }?;
+    let start = haystack[..found].chars().count();
+    Some((start, start + needle_chars))
+}
+
 /// Strip inline Markdown markers, keeping the words (port of
 /// `_inline`): code spans lose their backticks, links keep their
 /// label (plus the URL unless it is an in-page anchor), bold and
@@ -647,5 +691,33 @@ mod tests {
             section.map(|s| s.topic),
             guide.sections.first().map(|s| s.topic.clone())
         );
+    }
+
+    #[test]
+    fn find_guide_match_walks_and_wraps() {
+        let text = "cat dog cat bird cat";
+        // Forward from the start finds the first, then walks.
+        assert_eq!(find_guide_match(text, "en", "cat", 0, true), Some((0, 3)));
+        assert_eq!(find_guide_match(text, "en", "cat", 3, true), Some((8, 11)));
+        assert_eq!(
+            find_guide_match(text, "en", "CAT", 11, true),
+            Some((17, 20))
+        );
+        // Forward past the last match wraps to the first.
+        assert_eq!(find_guide_match(text, "en", "cat", 20, true), Some((0, 3)));
+        // Backward from the last match finds the previous one.
+        assert_eq!(
+            find_guide_match(text, "en", "cat", 17, false),
+            Some((8, 11))
+        );
+        assert_eq!(find_guide_match(text, "en", "cat", 8, false), Some((0, 3)));
+        // Backward from the first wraps to the last.
+        assert_eq!(
+            find_guide_match(text, "en", "cat", 0, false),
+            Some((17, 20))
+        );
+        // No match and empty query find nothing.
+        assert_eq!(find_guide_match(text, "en", "fish", 0, true), None);
+        assert_eq!(find_guide_match(text, "en", "  ", 0, true), None);
     }
 }

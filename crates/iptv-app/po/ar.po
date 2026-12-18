@@ -5642,3 +5642,21 @@ msgstr ""
 
 msgid "Video"
 msgstr ""
+
+msgid "Create a new password for the exported settings backup. You will need this password to import it:"
+msgstr ""
+
+msgid "Create a new password for the recovery copy of your current settings. You will need this password if you restore the recovery copy:"
+msgstr ""
+
+msgid "Enter the existing password for the settings backup you are importing:"
+msgstr ""
+
+msgid "Enter the new export password again:"
+msgstr ""
+
+msgid "Enter the new recovery-copy password again:"
+msgstr ""
+
+msgid "Before importing, a verified encrypted recovery copy of your current settings will be saved where you choose. You will create a new password for that recovery copy, then choose the backup to import. Cancelling leaves your settings unchanged."
+msgstr ""

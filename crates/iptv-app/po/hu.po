@@ -8031,3 +8031,21 @@ msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] "%d másodperc"
 msgstr[1] "%d másodperc"
+
+msgid "Create a new password for the exported settings backup. You will need this password to import it:"
+msgstr "Hozzon létre új jelszót az exportált beállítások biztonsági mentéséhez. Erre a jelszóra lesz szüksége az importáláshoz:"
+
+msgid "Create a new password for the recovery copy of your current settings. You will need this password if you restore the recovery copy:"
+msgstr "Hozzon létre új jelszót a jelenlegi beállítások helyreállítási másolatához. Erre a jelszóra lesz szüksége, ha visszaállítja a helyreállítási másolatot:"
+
+msgid "Enter the existing password for the settings backup you are importing:"
+msgstr "Adja meg az importálni kívánt beállítások biztonsági mentésének meglévő jelszavát:"
+
+msgid "Enter the new export password again:"
+msgstr "Írja be ismét az új exportálási jelszót:"
+
+msgid "Enter the new recovery-copy password again:"
+msgstr "Írja be ismét a helyreállítási másolat új jelszavát:"
+
+msgid "Before importing, a verified encrypted recovery copy of your current settings will be saved where you choose. You will create a new password for that recovery copy, then choose the backup to import. Cancelling leaves your settings unchanged."
+msgstr "Importálás előtt a jelenlegi beállítások ellenőrzött, titkosított helyreállítási másolata kerül mentésre az Ön által választott helyre. Új jelszót hoz létre ehhez a helyreállítási másolathoz, majd kiválasztja az importálni kívánt biztonsági mentést. A megszakítás nem változtatja meg a beállításait."
