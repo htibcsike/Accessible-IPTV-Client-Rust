@@ -185,14 +185,20 @@ if launch_and_play B; then
       fail "phase B: no mpv rendering window in the window tree"
     fi
     say "STAGE: phase B screenshots"
-    timeout 30 import -window "$PLAYER" "$WORK/shot1.png" 2>/dev/null
+    # Capture the root window and crop the mpv rendering
+    # window's own rectangle out of it (its absolute geometry
+    # is in the tree dump). Capturing the player window alone
+    # is not reliable evidence: under some X/GL paths a parent
+    # window capture does not include a GL child window's
+    # content, while the composited screen is what a user
+    # actually sees.
+    MPV_RECT=$(grep '"mpv"' "$WORK/x-tree.txt" 2>/dev/null | head -1 | awk '{for(i=1;i<=NF;i++){if($i ~ /^[0-9]+x[0-9]+\+/){split($i,a,"x"); split(a[2],b,"+"); w=a[1]; h=b[1]} if($i ~ /^\+[0-9]+\+[0-9]+$/){split($i,c,"+"); x=c[2]; y=c[3]}}} END{if(w&&h&&x&&y) printf "%dx%d+%d+%d", w, h, x, y}')
+    timeout 30 import -window root "$WORK/shot1.png" 2>/dev/null
     sleep 3
-    timeout 30 import -window "$PLAYER" "$WORK/shot2.png" 2>/dev/null
-    if [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
-      # The video strip: the top band of the player window,
-      # above the seek bar and the controls.
-      timeout 30 convert "$WORK/shot1.png" -crop 90%x24%+5%+6% +repage "$WORK/v1.png"
-      timeout 30 convert "$WORK/shot2.png" -crop 90%x24%+5%+6% +repage "$WORK/v2.png"
+    timeout 30 import -window root "$WORK/shot2.png" 2>/dev/null
+    if [ -n "$MPV_RECT" ] && [ -s "$WORK/shot1.png" ] && [ -s "$WORK/shot2.png" ]; then
+      timeout 30 convert "$WORK/shot1.png" -crop "$MPV_RECT" +repage "$WORK/v1.png"
+      timeout 30 convert "$WORK/shot2.png" -crop "$MPV_RECT" +repage "$WORK/v2.png"
       MEAN=$(timeout 15 identify -format "%[mean]" "$WORK/v1.png")
       CHANGED=$(timeout 30 compare -metric AE -fuzz 10% "$WORK/v1.png" "$WORK/v2.png" null: 2>&1)
       say "phase B: video-strip mean=$MEAN changed-pixels=$CHANGED"
@@ -201,7 +207,7 @@ if launch_and_play B; then
       [ "${CHANGED:-0}" -gt 1000 ] 2>/dev/null && pass "phase B: frames move between screenshots" \
         || fail "phase B: frames do not move (changed pixels ${CHANGED:-0})"
     else
-      fail "phase B: could not capture the player window"
+      fail "phase B: could not capture the video area"
     fi
     say "STAGE: phase B stop"
     timeout 10 xdotool windowclose "$PLAYER"
