@@ -647,20 +647,21 @@ fn resolve_wid(surface: MpvSurface) -> Option<usize> {
     }
 }
 
-/// The X11 window id of a GTK widget's GdkWindow, or `None`
+/// The X11 window id of a GTK widget's `GdkWindow`, or `None`
 /// when the GTK/GDK X11 libraries cannot be loaded, the widget
 /// cannot be realized, or its window is not an X11 window. The
 /// widget is realized first: a just-shown widget may not own a
-/// window yet, and an unrealized one never does. The GType
+/// window yet, and an unrealized one never does. The `GType`
 /// check runs before the XID call: `gdk_x11_window_get_xid`
 /// on a Wayland window would be a type error, not a clean
-/// zero. Resolved through the GTK/GDK libraries the app
+/// zero. Resolved through the `GTK`/`GDK` libraries the app
 /// already runs on (loaded here, never linked, so a machine
 /// without them just fails the resolution).
 ///
 /// Call on the UI thread only: GTK is single-threaded, which
 /// is why the engine does not do this itself.
 #[cfg(target_os = "linux")]
+#[must_use]
 pub fn x11_window_id(widget: usize) -> Option<usize> {
     type GtkWidgetGetWindowFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
     type GtkWidgetRealizeFn = unsafe extern "C" fn(*mut c_void);
@@ -717,7 +718,10 @@ pub fn x11_window_id(widget: usize) -> Option<usize> {
         }
     }
     let xid = unsafe { get_xid(window) };
-    (xid != 0).then_some(xid as usize)
+    if xid == 0 {
+        return None;
+    }
+    usize::try_from(xid).ok()
 }
 
 /// The header lines for one load, as `Name: value` strings for
