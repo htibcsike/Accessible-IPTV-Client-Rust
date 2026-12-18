@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Accessible IPTV Client\n"
 "Report-Msgid-Bugs-To: https://git.serrebiradio.com/serrebi/Accessible-IPTV-"
 "Client/issues\n"
-"PO-Revision-Date: 2026-11-21 03:35+0000\n"
+"PO-Revision-Date: 2026-12-18 00:00+0000\n"
 "Last-Translator: Tibor Hermann (@htibcsike)\n"
 "Language-Team: Hungarian <https://git.serrebiradio.com/serrebi/Accessible-"
 "IPTV-Client/issues>\n"
@@ -35,7 +35,7 @@ msgstr "(Nincs cím)"
 
 #: updater.py:971
 msgid "(thumbprint {thumbprint})."
-msgstr "(ujjlenyomat: {thumbprint})."
+msgstr "(tanúsítvány-ujjlenyomat: {thumbprint})."
 
 #: main.py:2101 settings_backup.py:18
 msgid "A backup password is required."
@@ -83,12 +83,11 @@ msgid ""
 "\n"
 "The app must stay open to start them. Exit anyway?"
 msgstr ""
-"Egy rögzítés folyamatban van, és még {count} felvétel van ütemezve.\n"
+"Egy felvétel folyamatban van, további {count} pedig ütemezve.\n"
 "\n"
 "{names}\n"
 "\n"
-"Az ütemezett felvételek elindításához az alkalmazásnak futnia kell. Biztosan "
-"kilép?"
+"Az ütemezett felvételek elindításához az alkalmazásnak futnia kell. Biztosan kilép?"
 
 #: dvr.py:683
 msgid "A running recording's start time cannot be changed."
@@ -121,7 +120,7 @@ msgstr "Akadálymentesség"
 
 #: personal_tools_ui.py:922 personal_tools_ui.py:944
 msgid "Accessible IPTV backup (*.aiptv)"
-msgstr "Accessible IPTV biztonsági mentés (*.aiptv)"
+msgstr "Az Accessible IPTV biztonsági mentése (*.aiptv)"
 
 #: account_info.py:460 recording_conflicts_ui.py:184
 msgid "Account"
@@ -193,7 +192,7 @@ msgstr "Stalker Portal-fiók hozzáadása"
 
 #: playlist.py:3263 playlist.py:3366
 msgid "Add URL"
-msgstr "URL hozzáadása"
+msgstr "URL-cím hozzáadása"
 
 #: playlist.py:3367
 msgid "Add Xtream Codes"
@@ -258,9 +257,7 @@ msgid ""
 "Allow for playback and other devices when setting this budget. Existing "
 "recordings are never stopped to free a connection."
 msgstr ""
-"A keret megadásakor vegye figyelembe a lejátszáshoz és a többi eszköz "
-"használatához szükséges kapcsolatokat is. A program nem állít le folyamatban "
-"lévő felvételt egy kapcsolat felszabadításáért."
+"A keret megadásakor vegye figyelembe a lejátszáshoz és a többi eszköz használatához szükséges kapcsolatokat is. A program nem állít le folyamatban lévő felvételt egy kapcsolat felszabadítása érdekében."
 
 #: account_info.py:578
 msgid "Allowed formats"
@@ -276,15 +273,15 @@ msgstr "Már folyamatban van egy frissítés."
 
 #: main.py:7875
 msgid "Application voice output"
-msgstr "Az alkalmazás beszédhangjának kimenete"
+msgstr "Az alkalmazás beszédhangjához használt kimeneti eszköz"
 
 #: client_ui.py:418
 msgid "Application voice output..."
-msgstr "Az alkalmazás beszédhangjának kimenete…"
+msgstr "Az alkalmazás beszédhangjához használt kimeneti eszköz…"
 
 #: main.py:7907
 msgid "Application voice output: {name}"
-msgstr "Az alkalmazás beszédhangjának kimenete: {name}"
+msgstr "Az alkalmazás beszédhangjához használt kimeneti eszköz: {name}"
 
 #: main.py:7831
 msgid "Application voice speed"
@@ -320,7 +317,7 @@ msgstr "Műsorújság hozzárendelése…"
 
 #: playlist.py:3681 playlist.py:3682 playlist.py:3684
 msgid "Attempt to add provider XMLTV"
-msgstr "A szolgáltató XMLTV-forrásának automatikus beállítása"
+msgstr "A szolgáltató XMLTV-forrásának automatikus hozzáadása, ha elérhető"
 
 #: internal_player.py:120 internal_player.py:706
 msgid "Audio Output Device"
@@ -423,7 +420,7 @@ msgstr "A következő epizód automatikus lejátszása"
 
 #: playlist.py:3568 playlist.py:3569 playlist.py:3571
 msgid "Automatically add XMLTV URL"
-msgstr "XMLTV-URL automatikus hozzáadása"
+msgstr "XMLTV-forrás URL-címének automatikus hozzáadása"
 
 #: resume_dialogs.py:45
 msgid "Availability"
@@ -581,7 +578,7 @@ msgstr "Nem sikerült az átküldés: {error}"
 
 #: internal_player.py:2015
 msgid "Casting is unavailable because the caster is not initialised."
-msgstr "A műsor nem küldhető át, mert a szükséges összetevő nincs előkészítve."
+msgstr "Az átküldés nem érhető el, mert a szükséges összetevő még nincs előkészítve."
 
 #: main.py:8074 main.py:8286
 msgid "Casting to {device}..."
@@ -617,9 +614,7 @@ msgid ""
 "versions appear in your language once they have been translated; older "
 "entries stay in English."
 msgstr ""
-"Az {app} egyes verzióinak változásait a legújabb kiadással kezdve tekintheti "
-"át. A legfrissebb kiadások jegyzetei fordításuk elkészülte után magyarul "
-"jelennek meg; a régebbi bejegyzések angolul maradnak."
+"Az {app} egyes verzióinak változásait a legújabb kiadással kezdve tekintheti át. A legfrissebb kiadási megjegyzések fordításuk elkészülte után magyarul jelennek meg; a régebbiek angolul maradnak."
 
 #: main.py:9267 personal_tools_ui.py:719 planning_tools.py:91 planning_ui.py:47
 #: recording_library_ui.py:81
@@ -661,7 +656,7 @@ msgstr "Elérhetőség ellenőrzése"
 
 #: main.py:4597
 msgid "Check Recording Storage..."
-msgstr "Felvételi mappa ellenőrzése…"
+msgstr "Felvételek tárhelyének ellenőrzése…"
 
 #: dialogs_misc.py:443
 msgid "Check failed."
@@ -685,7 +680,7 @@ msgstr ""
 
 #: dialogs_misc.py:407
 msgid "Checking account, please wait..."
-msgstr "A fiók ellenőrzése folyamatban van. Kérem, várjon…"
+msgstr "A fiók ellenőrzése folyamatban van. Várjon…"
 
 #: main.py:4973
 msgid "Checking for update details..."
@@ -729,8 +724,7 @@ msgstr "M3U-fájl kiválasztása"
 
 #: main.py:6927
 msgid "Choose OK to save the new playlist, then refresh it."
-msgstr ""
-"Az új lejátszási lista mentéséhez válassza az OK gombot, majd frissítse."
+msgstr "Az új lejátszási lista mentéséhez válassza az OK gombot. Ezután frissítse a listát."
 
 #: main.py:2984
 msgid "Choose a channel to play:"
@@ -757,7 +751,7 @@ msgstr ""
 
 #: media_navigation_ui.py:207 session_tools_ui.py:29 session_tools_ui.py:100
 msgid "Choose a position before the end of the media."
-msgstr "A műsor vége előtti időpontot adjon meg."
+msgstr "A tartalom vége előtti lejátszási pozíciót adjon meg."
 
 #: recording_library_ui.py:201
 msgid "Choose a recording folder"
@@ -881,7 +875,7 @@ msgstr "Napló- és hibakeresési adatok másolása"
 
 #: playlist.py:3211
 msgid "Copy URL"
-msgstr "URL másolása"
+msgstr "URL-cím másolása"
 
 #: main.py:7856
 msgid "Could not change the application voice speed."
@@ -960,7 +954,7 @@ msgstr "Nem található az alkalmazás: {player}."
 
 #: external_player.py:182 external_player.py:332
 msgid "Could not locate {player} executable."
-msgstr "Nem található a következő lejátszóprogram indítófájlja: {player}."
+msgstr "Nem található a következő lejátszóprogram futtatható fájlja: {player}."
 
 #: main.py:7001
 msgid "Could not look for provider accounts: {error}"
@@ -1212,10 +1206,7 @@ msgstr "Letöltés"
 
 #: main.py:4886
 msgid "Download and install now? The app will restart after the update."
-msgstr ""
-"Szeretné most letölteni és telepíteni a frissítést? A program a frissítés "
-"telepítése előtt bezárul, majd a telepítés befejezése után automatikusan "
-"újraindul."
+msgstr "Most letölti és telepíti a frissítést? A program a telepítés után automatikusan újraindul."
 
 #: main.py:8712
 msgid "Download canceled. The incomplete file was discarded."
@@ -1459,11 +1450,11 @@ msgstr "Adjon meg egy 1–240 karakter hosszúságú címet."
 
 #: options.py:992
 msgid "Enter player executable or path:"
-msgstr "Adja meg a lejátszóprogram nevét vagy elérési útját:"
+msgstr "Adja meg a lejátszóprogram futtatható fájljának nevét vagy elérési útját:"
 
 #: media_navigation.py:12 media_navigation_ui.py:198
 msgid "Enter seconds, MM:SS or HH:MM:SS."
-msgstr "Adja meg az időpontot másodpercben, PP:MM vagy ÓÓ:PP:MM formátumban."
+msgstr "Adja meg a lejátszási pozíciót másodpercben, PP:MM vagy ÓÓ:PP:MM formátumban."
 
 #: main.py:2105
 msgid "Enter the password again:"
@@ -1567,7 +1558,7 @@ msgstr "Frissítés kicsomagolása…"
 
 #: shortcuts.py:202
 msgid "F1 is reserved for Help."
-msgstr "Az F1 billentyű a súgó számára van fenntartva."
+msgstr "Az F1 billentyű a súgó megnyitására van fenntartva."
 
 #: internal_player.py:3442
 msgid "Fade-out duration before stopping (seconds); 0 disables fading."
@@ -1764,7 +1755,7 @@ msgstr "Ugrás a kedvencekhez"
 #: media_navigation_ui.py:25 media_navigation_ui.py:199
 #: media_navigation_ui.py:209 shortcuts.py:111
 msgid "Go to Time..."
-msgstr "Ugrás időpontra…"
+msgstr "Ugrás lejátszási pozícióra…"
 
 #: client_ui.py:232 client_ui.py:374
 msgid "Guide"
@@ -1805,17 +1796,13 @@ msgstr "Tétlen"
 #: main.py:7927
 msgid ""
 "If the output device disappears, subtitle speech pauses until it returns."
-msgstr ""
-"Ha a hangkimeneti eszköz elérhetetlenné válik, a feliratfelolvasás mindaddig "
-"szünetel, amíg a kapcsolat helyre nem áll."
+msgstr "A feliratfelolvasás szünetel, amíg az elérhetetlenné vált hangkimeneti eszköz ismét használható nem lesz."
 
 #: main.py:7931
 msgid ""
 "If the output device disappears, the application voice falls back to the "
 "system default."
-msgstr ""
-"Ha a kiválasztott hangkimenet elérhetetlenné válik, az alkalmazás "
-"beszédhangja a rendszer alapértelmezett eszközére vált."
+msgstr "Ha a kiválasztott hangkimenet elérhetetlenné válik, az alkalmazás beszédhangja a rendszer alapértelmezett eszközén szólal meg."
 
 #: main.py:6899
 msgid "Import Complete"
@@ -1864,7 +1851,7 @@ msgstr "Folyamatban"
 
 #: playlist.py:3572
 msgid "Include the provider's XMLTV guide automatically"
-msgstr "A szolgáltató XMLTV-forrásának automatikus beállítása"
+msgstr "A szolgáltató XMLTV-műsorújságának automatikus hozzáadása"
 
 #: updater.py:165
 msgid "Installer message: {message}"
@@ -1948,9 +1935,7 @@ msgstr ""
 #: client_timeshift.py:49
 msgid ""
 "Keep up to this many minutes of live TV (1–30); 0 disables the local buffer."
-msgstr ""
-"Az élő adás megőrzésének időtartama percben (1–30); 0-val kikapcsolható a "
-"helyi tárolás."
+msgstr "Az élő adás helyi tárolásának maximális időtartama percben (1–30); 0-val kikapcsolható."
 
 #: main.py:2141 main.py:2151 main.py:2156 main.py:2166 main.py:2176
 #: main.py:2180
@@ -2016,7 +2001,7 @@ msgstr "Feliratfájl betöltése…"
 
 #: main.py:6499
 msgid "Loading Video on Demand…"
-msgstr "Igény szerinti videó betöltése…"
+msgstr "Igény szerinti videók betöltése…"
 
 #: recording_limits_ui.py:32
 msgid "Loading accounts..."
@@ -2065,8 +2050,7 @@ msgstr "MAC-cím"
 
 #: playlist.py:3746
 msgid "MAC address must contain six octets (e.g., 00:1A:79:12:34:56)."
-msgstr ""
-"A MAC-címet hat oktett formájában adja meg, például: 00:1A:79:12:34:56."
+msgstr "A MAC-címnek hat oktettből kell állnia, például: 00:1A:79:12:34:56."
 
 #: playlist.py:3697
 msgid "MAC address presented to the portal"
@@ -2082,9 +2066,7 @@ msgstr "A feliratfelolvasás jelenleg nem érhető el az MPV-ben."
 
 #: shortcuts.py:203
 msgid "Main-window shortcuts need Ctrl or Alt."
-msgstr ""
-"A főablak billentyűparancsainak tartalmazniuk kell a Ctrl vagy az Alt "
-"billentyűt."
+msgstr "A főablak billentyűparancsainak tartalmazniuk kell a Ctrl vagy az Alt módosítót."
 
 #: recording_edits_ui.py:117
 msgid "Matching programme details."
@@ -2098,9 +2080,7 @@ msgstr "Kapcsolatok maximális száma"
 msgid ""
 "Maximum local buffer size per session (MiB). Old data is removed when either "
 "limit is reached."
-msgstr ""
-"A helyi tárolás munkamenetenkénti felső mérethatára MiB-ban. Bármelyik "
-"korlát elérésekor a legrégebbi adatok törlődnek."
+msgstr "A helyi tárolás maximális mérete munkamenetenként (MiB). Bármelyik korlát elérésekor a legrégebbi adatok törlődnek."
 
 #: client_ui.py:181 client_ui.py:339
 msgid "Media Player to Use"
@@ -2124,11 +2104,11 @@ msgstr "Minimalizálás a rendszertálcára"
 
 #: main.py:4606
 msgid "Minimum Free Space..."
-msgstr "Minimális szabad hely…"
+msgstr "Minimális szabad tárhely…"
 
 #: planning_ui.py:379
 msgid "Minimum free space to keep before starting a recording (MiB):"
-msgstr "A felvétel elindításához szükséges legkisebb szabad hely (MiB):"
+msgstr "A felvétel indításához szükséges minimális szabad tárhely (MiB):"
 
 #: dialogs_misc.py:723 recording_conflicts_ui.py:188
 msgid "Minutes after programme:"
@@ -2265,7 +2245,7 @@ msgstr "Nincs átküldhető adás."
 
 #: main.py:7665
 msgid "No active subtitle session."
-msgstr "Nincs aktív felirat-munkamenet."
+msgstr "Nincs aktív feliratkezelési munkamenet."
 
 #: episode_continuation_ui.py:53
 msgid "No adjacent episode is available."
@@ -2295,7 +2275,7 @@ msgstr "Ehhez a csatornához nem érhetők el archív műsorok."
 
 #: recording_edits_ui.py:106
 msgid "No changes were found to upcoming recording times."
-msgstr "A program nem talált változást a vizsgált műsorok időpontjában."
+msgstr "A program nem talált változást a közelgő felvételekhez tartozó műsorok adásidejében."
 
 #: main.py:1843
 msgid "No channel is selected."
@@ -2377,12 +2357,9 @@ msgid ""
 "Import a guide first (File > EPG Manager, then File > Import EPG to DB), "
 "then try scheduling again."
 msgstr ""
-"Még nincs importált műsorújság, ezért abból jelenleg nem ütemezhető "
-"felvétel.\n"
+"Még nincs importált műsorújság, ezért abból jelenleg nem ütemezhető felvétel.\n"
 "\n"
-"Először nyissa meg a Fájl > Műsorújság kezelése menüpontot, és szükség "
-"esetén adjon hozzá műsorújság-forrást. Ezután válassza a Fájl > Műsorújság "
-"importálása az adatbázisba parancsot, majd próbálja újra az ütemezést."
+"Először nyissa meg a Fájl > Műsorújság kezelése menüpontot, és szükség esetén adjon hozzá egy forrást. Ezután válassza a Fájl > Műsorújság importálása az adatbázisba parancsot, majd próbálja újra az ütemezést."
 
 #: personal_tools_ui.py:276
 msgid "No programmes were found for this time and channel selection."
@@ -2408,13 +2385,11 @@ msgid ""
 msgstr ""
 "Nem találhatók szolgáltatói fiókok.\n"
 "\n"
-"Itt jelennek meg a Lejátszási lista kezelése ablakban hozzáadott Xtream "
-"Codes- és Stalker Portal-fiókok, valamint a lejátszási lista vagy az adás "
-"URL-címe alapján észlelt fiókok."
+"Itt jelennek meg a Lejátszási lista kezelése ablakban hozzáadott Xtream Codes- és Stalker Portal-fiókok. A program a lejátszási listák vagy az adások URL-címe alapján észlelt további fiókokat is megjeleníti."
 
 #: main.py:7687
 msgid "No recent subtitles."
-msgstr "Nincsenek friss feliratok."
+msgstr "A legutóbbi feliratok listája üres."
 
 #: main.py:2981
 msgid "No recently watched channels are available."
@@ -2540,7 +2515,7 @@ msgstr "Értesítés a műsor kezdete előtt (perc):"
 
 #: main.py:9289
 msgid "Notify me of recording time changes after guide updates"
-msgstr "Értesítés az időpontváltozásokról a műsorújság frissítése után"
+msgstr "Értesítés az ütemezett felvételeket érintő időpontváltozásokról a műsorújság frissítése után"
 
 #: client_epg.py:100
 msgid "Now: {title} ({start} – {end})"
@@ -2562,8 +2537,7 @@ msgstr "Régebbi kiadások (angolul)"
 
 #: client_ui.py:431
 msgid "On device loss: pause until the device returns"
-msgstr ""
-"Az eszköz elérhetetlensége esetén: szüneteltetés a kapcsolat helyreállásáig"
+msgstr "Az eszköz elérhetetlensége esetén: szüneteltetés, amíg újra használható"
 
 #: client_ui.py:432
 msgid "On device loss: use the system default"
@@ -2586,11 +2560,7 @@ msgid ""
 "The built-in player reads SRT, ASS, SSA and WebVTT files; MPV works through "
 "the application's own session."
 msgstr ""
-"Külső lejátszóból akkor vehető át a felirat szövege, ha a program "
-"dokumentált felületen az időzítési adatokat is átadja. A beépített lejátszó "
-"az SRT-, ASS-, SSA- és WebVTT-fájlok szövegét, valamint a helyi Matroska-"
-"felvételek beágyazott szöveges feliratait is fel tudja olvasni. MPV "
-"használatakor ehhez az alkalmazásból kell elindítani a lejátszást."
+"Csak dokumentált, időzített szöveget kezelő API-val rendelkező lejátszók képesek a feliratok tartalmának átadására. A beépített lejátszó az SRT-, ASS-, SSA- és WebVTT-fájlokat olvassa; az MPV az alkalmazás saját munkamenetén keresztül adja át a feliratokat."
 
 #: recording_edits_ui.py:223
 msgid "Only the first 100 results are shown."
@@ -2640,11 +2610,7 @@ msgid ""
 "use the file's media clock when FFmpeg reported it; otherwise they are "
 "elapsed recording time and may be slightly later after an interruption."
 msgstr ""
-"Nyissa meg a felvételt VLC-ben, nyomja meg a Ctrl+T billentyűkombinációt, "
-"majd írja be a felsorolt időpontok egyikét. Az időpontok a fájl lejátszási "
-"idejét követik, ha azt az FFmpeg közölte; ennek hiányában a rögzítés kezdete "
-"óta eltelt időt jelzik. Ez utóbbi egy megszakítás után kissé későbbi lehet a "
-"fájl megfelelő lejátszási pozíciójánál."
+"Nyissa meg a felvételt VLC-ben, nyomja meg a Ctrl+T billentyűkombinációt, majd írja be a felsorolt időértékek egyikét. Ha az FFmpeg közölte a fájl lejátszási időadatait, az időpontok azokhoz igazodnak; ellenkező esetben a rögzítés kezdete óta eltelt időt jelzik. Megszakítást követően az utóbbi érték kissé nagyobb lehet a tényleges lejátszási pozíciónál."
 
 #: internal_player.py:2046
 msgid "Opening"
@@ -2652,11 +2618,11 @@ msgstr "Megnyitás"
 
 #: playlist.py:3575
 msgid "Optional nickname for this Xtream Codes account"
-msgstr "Az Xtream Codes-fiók tetszőleges elnevezése"
+msgstr "Az Xtream Codes-fiók elnevezése (nem kötelező)"
 
 #: playlist.py:3693
 msgid "Optional nickname for this portal account"
-msgstr "A portálfiók tetszőleges elnevezése"
+msgstr "A portálfiók elnevezése (nem kötelező)"
 
 #: playlist.py:3696
 msgid "Optional portal account password"
@@ -2718,7 +2684,7 @@ msgstr "Jelszó"
 #: internal_player.py:446 internal_player.py:908 internal_player.py:1920
 #: internal_player.py:1952 internal_player.py:1964 internal_player.py:1977
 msgid "Pause"
-msgstr "Szünet"
+msgstr "Szüneteltetés"
 
 #: internal_player.py:2049 internal_player.py:2251
 msgid "Paused"
@@ -2734,10 +2700,9 @@ msgid ""
 "\n"
 "Notifications require the application to remain running. Exit anyway?"
 msgstr ""
-"Értesítésre váró műsorok: {count}.\n"
+"Függőben lévő műsorkezdési értesítések: {count}.\n"
 "\n"
-"Az értesítések megjelenítéséhez az alkalmazásnak futnia kell. Ennek ellenére "
-"kilép?"
+"Az alkalmazásnak futnia kell ahhoz, hogy időben jelezzen. Ennek ellenére kilép?"
 
 #: recording_library_ui.py:444
 msgid ""
@@ -2760,7 +2725,7 @@ msgstr "Lejátszás"
 
 #: recording_library_ui.py:88
 msgid "Play / Resume"
-msgstr "Lejátszás / Folytatás"
+msgstr "Lejátszás / folytatás"
 
 #: episode_continuation_ui.py:85
 msgid "Play Now"
@@ -2776,16 +2741,16 @@ msgstr "Lejátszás az elejétől"
 
 #: main.py:9199
 msgid "Play from This Time"
-msgstr "Lejátszás a kijelölt időponttól"
+msgstr "Lejátszás a kijelölt pozíciótól"
 
 #: internal_player.py:447
 msgid "Play or Pause"
-msgstr "Lejátszás vagy szünet"
+msgstr "Lejátszás vagy szüneteltetés"
 
 #: client_ui.py:134 client_ui.py:293 internal_player.py:556 main.py:830
 #: shortcuts.py:86 shortcuts.py:113
 msgid "Play/Pause"
-msgstr "Lejátszás/szünet"
+msgstr "Lejátszás / szüneteltetés"
 
 #: client_ui.py:230 client_ui.py:372
 msgid "Playback"
@@ -2814,8 +2779,7 @@ msgstr ""
 
 #: internal_player.py:3485
 msgid "Playback volume is fading before the sleep timer stops it."
-msgstr ""
-"Az elalvásidőzítő a leállítás előtt fokozatosan csökkenti a műsor hangerejét."
+msgstr "Az elalvásidőzítő a leállítás előtt fokozatosan csökkenti a lejátszás hangerejét."
 
 #: client_ui.py:138 client_ui.py:298
 msgid "Player"
@@ -2851,7 +2815,7 @@ msgstr "Lejátszási lista frissítve: {name}"
 
 #: playlist.py:3579
 msgid "Playlist type"
-msgstr "Lejátszási lista típusa"
+msgstr "Lejátszási lista formátuma"
 
 #: client_ui.py:40 client_ui.py:42 client_ui.py:44
 msgid "Playlist view"
@@ -2932,17 +2896,14 @@ msgstr "Újraindítás előkészítése…"
 
 #: main.py:9184
 msgid "Press Enter to play the recording from the selected time."
-msgstr ""
-"Az Enter megnyomásával a kijelölt időponttól játszhatja le a felvételt."
+msgstr "Az Enter megnyomásával a kijelölt pozíciótól játszhatja le a felvételt."
 
 #: main.py:8988
 msgid ""
 "Press Escape to hide this window; the download continues. View > Show "
 "Downloads (Ctrl+Shift+D) brings it back."
 msgstr ""
-"Az Escape billentyűvel elrejtheti ezt az ablakot; a letöltés folytatódik. A "
-"Nézet > Letöltések megjelenítése (Ctrl+Shift+D) paranccsal ismét "
-"megjelenítheti az ablakot."
+"Az Escape billentyűvel elrejtheti ezt az ablakot; a letöltés folytatódik. A Nézet > Letöltések megjelenítése (Ctrl+Shift+D) paranccsal ismét megnyithatja."
 
 #: accessible_tools_ui.py:149
 msgid "Prevent Automatic Sleep While Recording"
@@ -3078,7 +3039,7 @@ msgstr "Kész."
 
 #: main.py:7695
 msgid "Recent Subtitles"
-msgstr "Friss feliratok"
+msgstr "Legutóbbi feliratok"
 
 #: main.py:2982 main.py:2985
 msgid "Recently Watched"
@@ -3097,7 +3058,7 @@ msgstr "Újracsatlakozás…"
 #: internal_player.py:1986 internal_player.py:2002 main.py:2798 main.py:3651
 #: main.py:8228 main.py:8236 shortcuts.py:115
 msgid "Record"
-msgstr "Rögzítés"
+msgstr "Felvétel"
 
 #: dialogs_misc.py:1130 main.py:9731
 msgid "Record Daily"
@@ -3140,11 +3101,11 @@ msgstr "Felvételi ütközések…"
 
 #: recording_limits_ui.py:15
 msgid "Recording Connection Limits"
-msgstr "Felvételi kapcsolatok korlátozása"
+msgstr "Felvételi kapcsolatok korlátai"
 
 #: main.py:4604
 msgid "Recording Connection Limits..."
-msgstr "Felvételi kapcsolatok korlátozása…"
+msgstr "Felvételi kapcsolatok korlátai…"
 
 #: client_recording.py:76 main.py:3677 main.py:3681 main.py:3685 main.py:3710
 #: main.py:3797
@@ -3260,7 +3221,7 @@ msgstr ""
 
 #: personal_tools_ui.py:820
 msgid "Recording schedule saved."
-msgstr "A felvétel ütemezése megtörtént."
+msgstr "A felvételi ütemezés mentve."
 
 #: main.py:3382
 msgid ""
@@ -3273,11 +3234,7 @@ msgid ""
 msgstr ""
 "A felvétel ütemezése megtörtént.\n"
 "\n"
-"A műsorújság még nincs importálva, ezért előfordulhat, hogy az Ütemezett "
-"felvételek ablakban semmi sem jelenik meg, és lehet, hogy jelenleg csak "
-"ennek a műsornak a rögzítését tudja ütemezni. A későbbi műsorok "
-"megtekintéséhez és rögzítésük ütemezéséhez válassza a Fájl > Műsorújság "
-"importálása az adatbázisba parancsot."
+"Mivel a műsorújság még nincs importálva, az Ütemezett felvételek ablak üres maradhat. Az is előfordulhat, hogy egyelőre csak ennek az epizódnak a felvételét ütemezheti. A későbbi műsorok megtekintéséhez és felvételeik ütemezéséhez válassza a Fájl > Műsorújság importálása az adatbázisba parancsot."
 
 #: accessible_tools_ui.py:282
 msgid ""
@@ -3463,7 +3420,7 @@ msgstr "Ismétlés a hét kijelölt napjain…"
 
 #: personal_tools_ui.py:125 personal_tools_ui.py:127
 msgid "Repeat on selected weekdays (none: once):"
-msgstr "Ismétlés a kijelölt napokon (kijelölés nélkül: egyszeri felvétel):"
+msgstr "Ismétlés a kijelölt napokon (ha egyet sem választ: egyszeri felvétel):"
 
 #: personal_tools_ui.py:959
 msgid ""
@@ -3499,7 +3456,7 @@ msgstr "Folytatás"
 
 #: resume_dialogs.py:16
 msgid "Resume playback from {time}?"
-msgstr "Folytatja a lejátszást a következő időponttól: {time}?"
+msgstr "Folytatja a lejátszást a következő pozíciótól: {time}?"
 
 #: internal_player.py:570
 msgid "Return to Live"
@@ -3511,7 +3468,7 @@ msgstr "Időpontváltozások áttekintése…"
 
 #: client_ui.py:409
 msgid "Review recent subtitles..."
-msgstr "Friss feliratok áttekintése…"
+msgstr "Legutóbbi feliratok áttekintése…"
 
 #: client_timeshift.py:263
 msgid "Rewind Live TV"
@@ -3702,7 +3659,7 @@ msgstr "Eszköz kiválasztása az átküldéshez"
 
 #: options.py:1000
 msgid "Select Player Executable"
-msgstr "Lejátszóprogram kiválasztása"
+msgstr "A lejátszóprogram futtatható fájljának kiválasztása"
 
 #: main.py:1794
 msgid "Select a channel first."
@@ -3755,8 +3712,7 @@ msgstr ""
 
 #: dvr.py:614 dvr.py:694 main.py:9385
 msgid "Select one pending recording that is not a series rule."
-msgstr ""
-"Egyetlen várakozó felvételt jelöljön ki, amely nem sorozatfelvételi szabály."
+msgstr "Jelöljön ki egyetlen olyan várakozó felvételi bejegyzést, amely nem sorozatfelvételi szabály."
 
 #: dvr.py:741
 msgid "Select one pending recurring recording."
@@ -3768,7 +3724,7 @@ msgstr "Válassza ki a beépített lejátszó hangkimeneti eszközét."
 
 #: playlist.py:3579
 msgid "Select the playlist format to download"
-msgstr "Válassza ki a letöltendő lejátszási lista formátumát"
+msgstr "Válassza ki a letöltendő lejátszási lista formátumát."
 
 #: personal_tools_ui.py:416 personal_tools_ui.py:588
 msgid "Selected channel: {name}"
@@ -3776,7 +3732,7 @@ msgstr "Kijelölt csatorna: {name}"
 
 #: recording_library_ui.py:371
 msgid "Selected: {count}; total size: {size} MiB."
-msgstr "Kijelölve: {count}; összesített méret: {size} MiB."
+msgstr "Kijelölt felvételek száma: {count}; összméret: {size} MiB."
 
 #: dialogs_misc.py:672
 msgid ""
@@ -3784,10 +3740,7 @@ msgid ""
 "is used when its name contains one of these words. Leave this empty to keep "
 "whatever track the channel starts on."
 msgstr ""
-"Vesszővel válassza el őket, például: audionarráció, magyar. A program azt a "
-"hangsávot választja, amelynek a nevében szerepel valamelyik megadott szó. "
-"Hagyja üresen, ha a csatorna induláskor kiválasztott hangsávját szeretné "
-"megtartani."
+"A megadott hangsávneveket vagy nyelveket vesszővel válassza el, például: audio description, English. A program azt a hangsávot választja, amelynek a nevében szerepel valamelyik megadott kifejezés. A hangsávok eredeti megnevezéseit vegye alapul. Hagyja üresen a mezőt, ha a csatorna indulásakor kiválasztott hangsávot szeretné megtartani."
 
 #: vod.py:277 vod.py:286
 msgid "Series"
@@ -3829,9 +3782,7 @@ msgstr "Beállítások biztonsági mentése"
 
 #: full_backup.py:126 settings_backup.py:27
 msgid "Settings are too large to back up."
-msgstr ""
-"A beállítások mérete meghaladja a biztonsági mentés megengedett felső "
-"határát."
+msgstr "A beállítások mérete meghaladja a biztonsági mentéshez megengedett mérethatárt."
 
 #: shortcuts.py:207
 msgid "Shortcut conflicts with {command}."
@@ -3986,16 +3937,14 @@ msgstr "Rögzítés indítása"
 
 #: accessible_tools_ui.py:229
 msgid "Start playback in the built-in player first."
-msgstr "Előbb indítsa el a lejátszást a beépített lejátszóban."
+msgstr "Előbb indítson el egy tartalmat a beépített lejátszóban."
 
 #: dialogs_misc.py:715
 msgid ""
 "Start scheduled recordings early or keep recording after the programme ends. "
 "Manual recordings are not changed."
 msgstr ""
-"A műsorújság alapján ütemezett felvételek korábban indulhatnak, illetve a "
-"műsor vége után is folytatódhatnak. A kézzel indított vagy kézzel megadott "
-"időpontokra ütemezett rögzítéseket ez nem érinti."
+"A műsorújság alapján ütemezett felvételek korábban indulhatnak, illetve az adás vége után is folytatódhatnak. Ez nem érinti a kézi indítású vagy egyénileg megadott időpontra ütemezett rögzítéseket."
 
 #: main.py:4904
 msgid "Starting update..."
@@ -4080,7 +4029,7 @@ msgstr "Rögzítés leállítása…"
 
 #: main.py:3971
 msgid "Stopping {count} recording(s)..."
-msgstr "{count} rögzítés leállítása…"
+msgstr "{count} felvétel leállítása…"
 
 #: internal_player.py:1236 internal_player.py:1582
 msgid "Stream Lost"
@@ -4118,7 +4067,7 @@ msgstr "Előfizetés"
 
 #: main.py:7947
 msgid "Subtitle Capabilities"
-msgstr "Feliratfelolvasás támogatása"
+msgstr "Feliratkezelési lehetőségek"
 
 #: client_ui.py:443 main.py:7786 main.py:7857 main.py:7893 main.py:7897
 #: main.py:7901
@@ -4131,16 +4080,14 @@ msgstr "Felirat időzítése…"
 
 #: client_ui.py:441
 msgid "Subtitle capabilities..."
-msgstr "Feliratfelolvasás támogatása…"
+msgstr "Feliratkezelési lehetőségek…"
 
 #: media_navigation_ui.py:87
 msgid ""
 "Subtitle delay in milliseconds (-600000 to 600000). Positive values display "
 "and read subtitles later; 0 resets timing."
 msgstr ""
-"Feliratkésleltetés ezredmásodpercben (-600000 és 600000 között). Pozitív "
-"értéknél a felirat később jelenik meg és hangzik el; a 0 visszaállítja az "
-"eredeti időzítést."
+"Feliratkésleltetés ezredmásodpercben (−600000 és 600000 között). Pozitív értéknél a felirat később jelenik meg és hangzik el; 0-val visszaáll az eredeti időzítés."
 
 #: media_navigation_ui.py:127
 msgid "Subtitle delay: {milliseconds} ms."
@@ -4225,10 +4172,9 @@ msgid ""
 "\n"
 "(Without this, the EPG views cannot show programme descriptions.)"
 msgstr ""
-"A műsorújság-adatbázist egy régebbi verzió hozta létre, ezért hiányoznak "
-"belőle az újabb mezők. Importálja újra a műsorújságot a frissítéshez?\n"
+"A műsorújság-adatbázist egy régebbi verzió hozta létre, ezért hiányoznak belőle az újabb mezők. Importálja újra a műsorújságot a frissítéshez?\n"
 "\n"
-"(E nélkül a műsorújság nézeteiben nem jeleníthetők meg a műsorleírások.)"
+"(Enélkül a műsorújság nézeteiben nem jeleníthetők meg a műsorleírások.)"
 
 #: main.py:2868 main.py:7032
 msgid "The EPG import could not be started."
@@ -4338,9 +4284,7 @@ msgid ""
 "The guide times changed for {count} scheduled recording(s). Open Scheduled "
 "Recordings and choose Review Guide Changes."
 msgstr ""
-"A frissített műsorújság alapján {count} felvétel időzítését érdemes "
-"ellenőrizni. Az Ütemezett felvételek ablakban válassza az „Időpontváltozások "
-"áttekintése…” gombot."
+"A frissített műsorújság {count} ütemezett felvételt érintő időpontváltozást jelez. Az Ütemezett felvételek ablakban válassza az „Időpontváltozások áttekintése…” gombot."
 
 #: updater.py:156
 msgid "The installer could not be started."
@@ -4352,7 +4296,7 @@ msgstr "A telepítő {code} kilépési kóddal leállt."
 
 #: updater.py:158
 msgid "The installer was still running after 15 minutes."
-msgstr "A telepítő 15 perc után is még futott."
+msgstr "A telepítő 15 perc elteltével még mindig futott."
 
 #: main.py:4770
 msgid ""
@@ -4389,9 +4333,7 @@ msgid ""
 "The local live buffer could not start. No extra provider connection was "
 "opened. Disable the buffer to retry direct playback."
 msgstr ""
-"Az élő adás helyi tárolását nem sikerült elindítani. Nem nyílt további "
-"szolgáltatói kapcsolat. A közvetlen lejátszás ismételt megkísérléséhez "
-"kapcsolja ki a helyi tárolást."
+"Az élő adás helyi tárolását nem sikerült elindítani. Nem nyílt további szolgáltatói kapcsolat. Kapcsolja ki a helyi tárolást, majd próbálkozzon újra közvetlen lejátszással."
 
 #: favorite_collections.py:59
 msgid "The maximum number of favourite lists is 50."
@@ -4399,7 +4341,7 @@ msgstr "Legfeljebb 50 kedvenclista hozható létre."
 
 #: media_navigation.py:38
 msgid "The media duration is not available yet."
-msgstr "A műsor teljes időtartama még nem érhető el."
+msgstr "A tartalom teljes időtartama még nem érhető el."
 
 #: episode_continuation_ui.py:80 episode_continuation_ui.py:107
 msgid "The next episode starts in {seconds} seconds: {title}"
@@ -4443,12 +4385,12 @@ msgstr "A lejátszási pozíció még nem érhető el."
 
 #: internal_player.py:2496
 msgid "The player could not change its mute state."
-msgstr "A lejátszó nem tudta átkapcsolni a némítás állapotát."
+msgstr "A lejátszó nem tudta módosítani a némítási állapotot."
 
 #: internal_player.py:2174 media_navigation_ui.py:152
 #: media_navigation_ui.py:188
 msgid "The player could not seek to the requested position."
-msgstr "A lejátszó nem tudott a megadott időpontra ugrani."
+msgstr "A lejátszó nem tudott a megadott pozícióra ugrani."
 
 #: internal_player.py:3318 main.py:6435
 msgid ""
@@ -4498,10 +4440,7 @@ msgid ""
 "one stream per account at a time: stop other playback or downloads from this "
 "account and try again."
 msgstr ""
-"A szolgáltató megtagadta a hozzáférést (HTTP 403 Forbidden). Sok szolgáltató "
-"fiókonként egyszerre csak egy adatfolyamot engedélyez. Állítsa le az "
-"ugyanehhez a fiókhoz tartozó egyéb lejátszási vagy letöltési folyamatokat, "
-"majd próbálja újra."
+"A szolgáltató megtagadta a hozzáférést (HTTP 403 Forbidden). Sok szolgáltató fiókonként egyszerre csak egy adatfolyamot engedélyez. Állítsa le az ehhez a fiókhoz tartozó egyéb lejátszási vagy letöltési folyamatokat, majd próbálja újra."
 
 #: catchup_urls.py:82
 msgid "The provider rejected the request (HTTP 4xx error)."
@@ -4526,9 +4465,7 @@ msgstr ""
 msgid ""
 "The recording connection limit for this account has been reached ({limit}). "
 "Existing recordings will continue."
-msgstr ""
-"Elérte az ehhez a fiókhoz beállított felvételi kapcsolatok felső határát "
-"({limit}). A folyamatban lévő felvételek folytatódnak."
+msgstr "Elérte az ehhez a fiókhoz beállított felvételi kapcsolatok felső határát ({limit}). A már elindított felvételek folytatódnak."
 
 #: recording_library.py:155 recording_library.py:317 recording_media.py:116
 #: recording_media.py:121 recording_media.py:150 recording_media.py:168
@@ -4575,9 +4512,7 @@ msgid ""
 "The recording schedule could not be read. The original file was preserved at "
 "{path}. Check your scheduled recordings before adding new ones."
 msgstr ""
-"Az ütemezett felvételek adatait nem sikerült beolvasni. Az eredeti fájl "
-"megőrzött másolata: {path}. Új felvétel ütemezése előtt ellenőrizze a "
-"korábbi ütemezéseket."
+"Az ütemezett felvételek adatait nem sikerült beolvasni. Az eredeti fájl megőrzött másolata: {path}. A már ütemezett felvételeket ellenőrizze, mielőtt újakat ad hozzá."
 
 #: manual_schedule.py:51
 msgid "The recording start time has already passed."
@@ -4614,11 +4549,11 @@ msgstr ""
 
 #: media_navigation.py:20
 msgid "The requested position is too large."
-msgstr "A megadott időpont meghaladja a megengedett értéket."
+msgstr "A megadott lejátszási pozíció meghaladja a megengedett értéket."
 
 #: internal_player.py:3372
 msgid "The saved playback position could not be restored."
-msgstr "A lejátszást nem sikerült a mentett időponttól folytatni."
+msgstr "A lejátszást nem sikerült a mentett pozíciótól folytatni."
 
 #: saved_searches.py:162 saved_searches.py:172
 msgid "The saved search history is damaged."
@@ -4657,16 +4592,14 @@ msgstr "Az adatfolyamból érkező tartalmat nem sikerült feldolgozni."
 
 #: recording_media.py:80
 msgid "The subtitle data is too large to read."
-msgstr "A felirat beolvasása a méretkorlát miatt megszakadt."
+msgstr "A felirat mérete meghaladja a beolvasáshoz megengedett határértéket."
 
 #: main.py:5305
 msgid ""
 "The update to v{version} did not finish, so {app} is still v{current}. You "
 "can try again from Help > Check for Updates..."
 msgstr ""
-"A frissítés a v{version} verzióra nem fejeződött be, ezért {app} továbbra is "
-"a v{current} verziót használja. A Súgó > Frissítések keresése… menüpontban "
-"újra megpróbálhatja."
+"A v{version} kiadásra való frissítés nem fejeződött be, ezért {app} jelenlegi verziója továbbra is v{current}. A Súgó > Frissítések keresése… menüpontban újra megpróbálhatja."
 
 #: main.py:492
 msgid "The user guide could not be opened: {error}"
@@ -4674,8 +4607,7 @@ msgstr "Nem sikerült megnyitni a felhasználói útmutatót: {error}"
 
 #: accessible_tools_ui.py:59
 msgid "The warning threshold must be at least as high as the stop threshold."
-msgstr ""
-"A figyelmeztetési határérték nem lehet kisebb a leállítási határértéknél."
+msgstr "A figyelmeztetési határértéknek legalább akkorának kell lennie, mint a leállításinak."
 
 #: buffer_clip.py:117
 msgid "There is not enough free space to save the buffered programme."
@@ -4731,8 +4663,7 @@ msgid ""
 "This older backup replaces settings only. Recording schedules and reminders "
 "will be kept."
 msgstr ""
-"Ez a régebbi biztonsági mentés csak a beállításokat cseréli le. A felvételek "
-"ütemezési adatai és a műsorkezdési értesítések megmaradnak."
+"A régebbi biztonsági mentés visszaállítása csak a beállításokat írja felül. A felvételek ütemezési adatai és a műsorkezdési értesítések megmaradnak."
 
 #: recording_limits.py:91
 msgid "This overlaps {count} recording(s). Continue?"
@@ -4784,7 +4715,7 @@ msgstr ""
 
 #: media_navigation_ui.py:71 media_navigation_ui.py:145 session_tools_ui.py:21
 msgid "This stream does not support seeking."
-msgstr "Ennél a műsornál nem lehet másik időpontra ugrani."
+msgstr "Ebben a tartalomban nem lehet előre vagy hátra ugrani."
 
 #: internal_player.py:2782 recording_media.py:148
 msgid "This subtitle track cannot be read aloud."
@@ -5072,7 +5003,7 @@ msgstr "Hangerő"
 
 #: internal_player.py:488
 msgid "Volume Control"
-msgstr "Hangerőszabályzó"
+msgstr "Hangerő-szabályozó"
 
 #: shortcuts.py:90 shortcuts.py:118
 msgid "Volume Down"
@@ -5115,9 +5046,7 @@ msgstr "Most adásban"
 msgid ""
 "When a channel offers more than one audio track, the built-in player can "
 "switch to the track you want on its own."
-msgstr ""
-"Ha egy csatorna több hangsávot kínál, a beépített lejátszó automatikusan "
-"átválthat a kívánt hangsávra."
+msgstr "Ha egy csatorna több hangsávot kínál, a beépített lejátszó automatikusan átválthat a kívántra."
 
 #: recording_power.py:75
 msgid "Windows could not enable the recording wake timer."
@@ -5364,12 +5293,7 @@ msgstr ""
 #: CHANGELOG.md:8
 msgid "Improve recording plans and local playback accessibility"
 msgstr ""
-"Ha megváltozik egy műsor adásideje, jóváhagyhatja a felvétel átütemezését. "
-"Ütközés esetén másik forrás ugyanakkor sugárzott adását is választhatja. A "
-"sorozatfelvétel megkülönbözteti az azonos epizódhoz tartozó, külön sugárzott "
-"részeket. A Felvételtárban saját lejátszási sort állíthat össze. A beépített "
-"lejátszóban a kívánt fejezet elejére ugorhat, és meghallgathatja a helyi "
-"Matroska-felvételbe ágyazott szöveges feliratot."
+"Ha megváltozik egy műsor adásideje, jóváhagyhatja a felvétel átütemezését. Ütközés esetén másik forrás ugyanakkor sugárzott adását is választhatja. A sorozatfelvétel az egy epizódhoz tartozó, külön azonosított részeket is önállóan kezeli. A Felvételtárban saját lejátszási sort állíthat össze. A beépített lejátszóban a kívánt fejezet elejére ugorhat, és meghallgathatja a helyi Matroska-felvételbe ágyazott szöveges feliratot."
 
 #: CHANGELOG.md:14
 msgid ""
@@ -5446,28 +5370,23 @@ msgstr "Nem sikerült elérni a GitHubot. Ellenőrizze az internetkapcsolatot."
 msgid ""
 "Now-playing refresh answers to the gate and shares guide indexes (#109) "
 "(#115)"
-msgstr ""
-"Az éppen lejátszott tartalom frissítése a gate-hez igazodik, és megosztja "
-"a műsorújság indexeit (#109) (#115)."
+msgstr "Az éppen lejátszott tartalom frissítése a gate-hez igazodik, és megosztja a műsorújság indexeit (#109) (#115)."
 
 #: CHANGELOG.md:20
 msgid ""
 "Playlist publication yields to interaction through the gate's playlist lane "
 "(#107) (#112)"
-msgstr ""
-"A lejátszási lista közzététele a gate lejátszásilista-sávján keresztül "
-"elsőbbséget ad a felhasználói műveleteknek (#107) (#112)."
+msgstr "A lejátszási lista közzététele a hozzá tartozó háttérfolyamatok ütemezésekor elsőbbséget ad a felhasználói műveleteknek (#107, #112)."
 
 #: CHANGELOG.md:14
 msgid ""
 "Search scans answer to the gate ticket; result batches yield to interaction "
 "(#108) (#114)"
 msgstr ""
-"A keresési vizsgálatok a gate-jegyhez igazodnak; az eredménykötegek "
-"elsőbbséget adnak a felhasználói műveleteknek (#108) (#114)."
+"A keresés figyelembe veszi a háttérműveletekhez rendelt ütemezési azonosítót; a találatok csoportos átadásakor a felhasználói interakcióké az elsőbbség (#108, #114)."
 
 msgid "Report an &issue on GitHub..."
-msgstr "&Probléma bejelentése a GitHubon..."
+msgstr "&Probléma bejelentése a GitHubon…"
 
 msgid "Describe a problem or an idea, then send it as a GitHub issue"
 msgstr "Írjon le egy problémát vagy ötletet, majd küldje el GitHub-hibajegyként"
@@ -5476,10 +5395,12 @@ msgid "Report an issue"
 msgstr "Probléma bejelentése"
 
 msgid "Issue title: one line saying what went wrong or what you would like"
-msgstr "Cím: egy sor arról, mi romlott el, vagy mit szeretne"
+msgstr "Cím: egyetlen sorban foglalja össze a problémát vagy javaslatot."
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
-msgstr "Írja le, mit csinált, mi történt, és mire számított.\nEzután a böngésző megnyitja a GitHubot kitöltve. Jelentkezzen be, és nyomja meg a „Create” gombot."
+msgstr ""
+"Írja le, mit tett, mi történt, és mi lett volna a várt eredmény.\n"
+"A böngésző ezután megnyitja a GitHub előre kitöltött űrlapját. Jelentkezzen be, majd válassza a „Create” gombot."
 
 msgid "Finishing recordings before exit…"
 msgstr "Felvételfájlok lezárása kilépés előtt…"
@@ -5521,7 +5442,8 @@ msgid "The playback speed could not be changed."
 msgstr "Nem sikerült módosítani a lejátszási sebességet."
 
 msgid "Load a text subtitle file or select an embedded text track first."
-msgstr "A kereséshez töltsön be szöveges feliratfájlt, vagy válasszon beágyazott szöveges feliratsávot. Az utóbbihoz használja a „Beágyazott feliratsáv felolvasása…” parancsot."
+msgstr ""
+"A kereséshez szöveges felirat szükséges. Töltsön be külső feliratfájlt, vagy válasszon beágyazott feliratsávot. Az utóbbihoz használja a „Beágyazott feliratsáv felolvasása…” parancsot."
 
 msgid "No matching subtitles."
 msgstr "A feliratban nincs találat."
@@ -5650,7 +5572,7 @@ msgid "Next 7 Days"
 msgstr "Következő 7 nap"
 
 msgid "Open a local recording with text subtitles first."
-msgstr "Nyisson meg egy helyi felvételt, majd töltsön be szöveges feliratfájlt, vagy válasszon beágyazott szöveges feliratsávot."
+msgstr "Először nyisson meg egy helyi felvételt. A szöveges felirathoz töltsön be külső fájlt, vagy válasszon beágyazott sávot."
 
 msgid "Paused Recording Rules"
 msgstr "Szüneteltetésre beállított felvételi szabályok"
@@ -5716,10 +5638,10 @@ msgid "The saved queue limit has been reached."
 msgstr "Elérte a menthető lejátszási sorok maximális számát."
 
 msgid "When a recording starts or finishes successfully:"
-msgstr "Értesítés a felvétel sikeres megkezdésekor és befejezésekor:"
+msgstr "Értesítés a felvétel sikeres megkezdésekor vagy befejezésekor:"
 
 msgid "The recording schedule could not be saved. Check available disk space and write permissions."
-msgstr "Nem sikerÃ¼lt menteni a felvÃ©teli Ã¼temezÃ©st. EllenÅrizze a szabad lemezterÃ¼letet Ã©s az Ã­rÃ¡si jogosultsÃ¡gokat."
+msgstr "Nem sikerült menteni a felvételi ütemezést. Ellenőrizze a szabad lemezterületet és az írási jogosultságokat."
 
 msgid "Partial EPG Import"
 msgstr "A műsorújság importálása csak részben sikerült"
@@ -5731,112 +5653,2381 @@ msgid "No usable download file was created.\n{path}"
 msgstr "A letöltés során nem jött létre használható fájl.\n{path}"
 
 msgid "Accessible IPTV Client"
-msgstr ""
+msgstr "Accessible IPTV Client"
 
 msgid "Back"
-msgstr ""
+msgstr "Vissza"
 
 msgid "Cancel this recording"
-msgstr ""
+msgstr "A felvétel megszakítása"
 
 msgid "Cast devices"
-msgstr ""
+msgstr "Átküldésre alkalmas eszközök"
 
 msgid "Cast status"
-msgstr ""
+msgstr "Átküldés állapota"
 
 msgid "Channel EPG"
-msgstr ""
+msgstr "Csatorna műsorújsága"
 
 msgid "Conflict details"
-msgstr ""
+msgstr "Ütközés részletei"
 
 msgid "Current subtitle"
-msgstr ""
+msgstr "Aktuális felirat"
 
 msgid "Dialog status"
-msgstr ""
+msgstr "Párbeszédablak állapota"
 
 msgid "EPG sources"
-msgstr ""
+msgstr "Műsorújság-források"
 
 msgid "EPG status"
-msgstr ""
+msgstr "Műsorújság állapota"
 
 msgid "Find in guide"
-msgstr ""
+msgstr "Keresés az útmutatóban"
 
 msgid "Guide status"
-msgstr ""
+msgstr "Útmutató állapota"
 
 msgid "Item details"
-msgstr ""
+msgstr "A kijelölt elem részletei"
 
 msgid "Keep watching and wait"
-msgstr ""
+msgstr "Lejátszás folytatása, a felvétel várakoztatása"
 
 msgid "Load subtitles"
-msgstr ""
+msgstr "Felirat betöltése"
 
 msgid "Manager status"
-msgstr ""
+msgstr "Kezelő állapota"
 
 msgid "Pause or resume"
-msgstr ""
+msgstr "Szüneteltetés vagy folytatás"
 
 msgid "Play on device"
-msgstr ""
+msgstr "Lejátszás az eszközön"
 
 msgid "Play or open selected item"
-msgstr ""
+msgstr "A kijelölt elem lejátszása vagy megnyitása"
 
 msgid "Playback position"
-msgstr ""
+msgstr "Lejátszási pozíció"
 
 msgid "Playlist status"
-msgstr ""
+msgstr "Lejátszási lista állapota"
 
 msgid "Playlists"
-msgstr ""
+msgstr "Lejátszási listák"
 
 msgid "Refresh devices"
-msgstr ""
+msgstr "Eszközlista frissítése"
 
 msgid "Reminder details"
-msgstr ""
+msgstr "Műsorkezdési értesítés részletei"
 
 msgid "Resolve recording conflict"
-msgstr ""
+msgstr "Felvételi ütközés feloldása"
 
 msgid "Search VOD"
-msgstr ""
+msgstr "Keresés az igény szerinti videók között"
 
 msgid "Search channels"
-msgstr ""
+msgstr "Csatornák keresése"
 
 msgid "Seek"
-msgstr ""
+msgstr "Ugrás a lejátszásban"
 
 msgid "Show older releases"
-msgstr ""
+msgstr "Korábbi kiadások megjelenítése"
 
 msgid "Stop casting"
-msgstr ""
+msgstr "Átküldés leállítása"
 
 msgid "Stop playback and record"
-msgstr ""
+msgstr "Lejátszás leállítása és felvétel indítása"
 
 msgid "Table of contents"
-msgstr ""
+msgstr "Tartalomjegyzék"
 
 msgid "VOD groups"
-msgstr ""
+msgstr "Igény szerinti videók csoportjai"
 
 msgid "VOD items"
-msgstr ""
+msgstr "Igény szerinti videók elemei"
 
 msgid "VOD status"
-msgstr ""
+msgstr "Igény szerinti videók állapota"
 
 msgid "Video"
+msgstr "Videó"
+
+#: src/main.rs:24015
+msgid " Loading recordings..."
+msgstr " Felvételek betöltése…"
+
+#: src/main.rs:24007
+msgid " Selected: {count}; total size: {size} MiB."
+msgstr " Kijelölt felvételek száma: {count}; összméret: {size} MiB."
+
+#: src/main.rs:16231
+msgid "\"{text}\" is not a whole number of MiB."
+msgstr "A megadott érték („{text}”) nem egész szám. MiB-ban kifejezett egész számot adjon meg."
+
+#: src/main.rs:16186
+msgid "\"{text}\" is not a whole number of minutes."
+msgstr "A megadott érték („{text}”) nem egész szám. Percben kifejezett egész számot adjon meg."
+
+#: src/main.rs:16304 src/main.rs:16632
+msgid "\"{text}\" is not a whole number of seconds."
+msgstr "A megadott érték („{text}”) nem egész szám. Másodpercben kifejezett egész számot adjon meg."
+
+msgid "%s Update"
+msgstr "%s frissítése"
+
+#: src/main.rs:9676
+msgid "&About..."
+msgstr "&Névjegy…"
+
+#: src/main.rs:8488
+msgid "&Account Info"
+msgstr "&Fiókadatok"
+
+#: src/main.rs:8601
+msgid "&Add to Favorites"
+msgstr "&Hozzáadás a kedvencekhez"
+
+msgid "&Alt"
+msgstr "&Alt"
+
+#: src/main.rs:6925
+msgid "&Back"
+msgstr "&Vissza"
+
+#: src/main.rs:14376
+msgid "&Back 10 Seconds"
+msgstr "&Vissza 10 másodperccel"
+
+#: src/main.rs:2334 src/main.rs:9010 src/main.rs:10858 src/main.rs:12518 src/main.rs:15020 src/main.rs:16722 src/main.rs:19130 src/main.rs:20140 src/main.rs:21510 src/main.rs:21790 src/main.rs:22084 src/main.rs:26504 src/main.rs:27141 src/main.rs:27391 src/main.rs:28624 src/main.rs:29941 src/main.rs:32420
+msgid "&Cancel"
+msgstr "&Mégse"
+
+#: src/main.rs:31497
+msgid "&Cancel Download"
+msgstr "Letöltés &megszakítása"
+
+#: src/main.rs:30167
+msgid "&Cancel Recording"
+msgstr "Felvétel &megszakítása"
+
+#: src/main.rs:32567
+msgid "&Cancel Shutdown"
+msgstr "Leállítás &megszakítása"
+
+#: src/main.rs:14136
+msgid "&Cast"
+msgstr "Át&küldés"
+
+#: src/main.rs:14515
+msgid "&Cast..."
+msgstr "Át&küldés…"
+
+#: src/main.rs:357
+msgid "&Category"
+msgstr "&Kategória"
+
+msgid "&Clear"
+msgstr "&Törlés"
+
+msgid "&Clear Shortcut"
+msgstr "Billentyűparancs &törlése"
+
+#: src/main.rs:4109 src/main.rs:9332 src/main.rs:10447 src/main.rs:12162 src/main.rs:22462 src/main.rs:22705 src/main.rs:22959 src/main.rs:24590 src/main.rs:25395 src/main.rs:25751 src/main.rs:27844 src/main.rs:30201 src/main.rs:30478 src/main.rs:31499 src/main.rs:31959 src/main.rs:32317
+msgid "&Close"
+msgstr "&Bezárás"
+
+msgid "&Cmd"
+msgstr "&Cmd"
+
+msgid "&Ctrl"
+msgstr "&Ctrl"
+
+#: src/main.rs:27815 src/main.rs:30185
+msgid "&Delete"
+msgstr "&Törlés"
+
+#: src/main.rs:7728
+msgid "&Disconnect"
+msgstr "Kapcsolat &bontása"
+
+#: src/main.rs:30477
+msgid "&Download"
+msgstr "&Letöltés"
+
+#: src/main.rs:8453
+msgid "&EPG Manager"
+msgstr "&Műsorújság kezelése"
+
+#: src/main.rs:21507
+msgid "&Edit"
+msgstr "&Szerkesztés"
+
+#: src/main.rs:32315
+msgid "&Edit Binding"
+msgstr "Billentyűparancs &szerkesztése"
+
+#: src/main.rs:8414
+msgid "&File"
+msgstr "&Fájl"
+
+#: src/main.rs:14383
+msgid "&Forward 10 Seconds"
+msgstr "&Előre 10 másodperccel"
+
+#: src/main.rs:14139 src/main.rs:18325
+msgid "&Full Screen"
+msgstr "&Teljes képernyő"
+
+#: src/main.rs:14404
+msgid "&Go to Time..."
+msgstr "Ugrás lejátszási &pozícióra…"
+
+#: src/main.rs:8419
+msgid "&Help"
+msgstr "&Súgó"
+
+#: src/main.rs:14602
+msgid "&Hide Window"
+msgstr "&Ablak elrejtése"
+
+#: src/main.rs:27955
+msgid "&Keep Watching and Wait"
+msgstr "&Lejátszás folytatása, a felvétel várakoztatása"
+
+msgid "&Key:"
+msgstr "&Billentyű:"
+
+#: src/main.rs:9626
+msgid "&Keyboard Shortcuts..."
+msgstr "Billentyű&parancsok…"
+
+#: src/main.rs:9606
+msgid "&Language"
+msgstr "&Nyelv"
+
+#: src/main.rs:14145
+msgid "&Load subtitles…"
+msgstr "Felirat &betöltése…"
+
+#: src/main.rs:8781
+msgid "&Minimum Free Space..."
+msgstr "&Minimális szabad tárhely…"
+
+#: src/main.rs:8557 src/main.rs:14315
+msgid "&Mute / Unmute"
+msgstr "Né&mítás be- és kikapcsolása"
+
+#: src/main.rs:14545
+msgid "&Next Episode"
+msgstr "&Következő epizód"
+
+#: src/main.rs:14499
+msgid "&Next Subtitle"
+msgstr "&Következő felirat"
+
+msgid "&No"
+msgstr "&Nem"
+
+#: src/main.rs:2332 src/main.rs:9008 src/main.rs:10445 src/main.rs:10856 src/main.rs:15019 src/main.rs:19128 src/main.rs:21509 src/main.rs:21789 src/main.rs:22083 src/main.rs:26503 src/main.rs:27140 src/main.rs:27390 src/main.rs:28622 src/main.rs:29940 src/main.rs:32419
+msgid "&OK"
+msgstr "&OK"
+
+#: src/main.rs:4089
+msgid "&Open Channel"
+msgstr "Csatorna meg&nyitása"
+
+#: src/main.rs:8826
+msgid "&Open Recordings Folder"
+msgstr "Felvételek mappájának meg&nyitása"
+
+msgid "&Option"
+msgstr "&Option"
+
+#: src/main.rs:8417
+msgid "&Options"
+msgstr "&Beállítások"
+
+#: src/main.rs:14127
+msgid "&Pause or resume"
+msgstr "Szü&neteltetés vagy folytatás"
+
+#: src/main.rs:7724 src/main.rs:22458 src/main.rs:25750 src/main.rs:30476
+msgid "&Play"
+msgstr "&Lejátszás"
+
+#: src/main.rs:6923
+msgid "&Play / Open"
+msgstr "&Lejátszás / megnyitás"
+
+#: src/main.rs:14298
+msgid "&Play/Pause"
+msgstr "&Lejátszás / szüneteltetés"
+
+#: src/main.rs:8415
+msgid "&Player"
+msgstr "&Lejátszó"
+
+#: src/main.rs:8446
+msgid "&Playlist Manager"
+msgstr "&Lejátszási lista kezelése"
+
+#: src/main.rs:14492
+msgid "&Previous Subtitle"
+msgstr "&Előző felirat"
+
+#: src/main.rs:8622
+msgid "&Recently Watched..."
+msgstr "&Legutóbb lejátszott csatornák…"
+
+#: src/main.rs:14133 src/main.rs:14344
+msgid "&Record"
+msgstr "&Felvétel"
+
+#: src/main.rs:8418
+msgid "&Recordings"
+msgstr "Fel&vételek"
+
+#: src/main.rs:7730 src/main.rs:27823 src/main.rs:30186 src/main.rs:31957
+msgid "&Refresh"
+msgstr "&Frissítés"
+
+#: src/main.rs:21508 src/main.rs:22068 src/main.rs:25393
+msgid "&Remove"
+msgstr "Eltá&volítás"
+
+#: src/main.rs:32316
+msgid "&Reset All"
+msgstr "Összes &visszaállítása"
+
+msgid "&Reset to Default"
+msgstr "&Alapértelmezés visszaállítása"
+
+#: src/main.rs:30170
+msgid "&Resolve Conflict..."
+msgstr "Üt&közés feloldása…"
+
+#: src/main.rs:12512 src/main.rs:25389
+msgid "&Resume"
+msgstr "&Folytatás"
+
+#: src/main.rs:22460
+msgid "&Schedule Recording"
+msgstr "Felvétel ü&temezése"
+
+#: src/main.rs:8795
+msgid "&Scheduled Recordings..."
+msgstr "&Ütemezett felvételek…"
+
+#: src/main.rs:6902
+msgid "&Search"
+msgstr "&Keresés"
+
+#: src/main.rs:172
+msgid "&Search channels"
+msgstr "&Csatornák keresése"
+
+msgid "&Set Shortcut..."
+msgstr "Billentyűparancs &beállítása…"
+
+msgid "&Shift"
+msgstr "&Shift"
+
+msgid "&Shortcuts:"
+msgstr "&Billentyűparancsok:"
+
+msgid "&Show/Hide"
+msgstr "Megjelenítés / &elrejtés"
+
+#: src/main.rs:7726 src/main.rs:8529 src/main.rs:14130 src/main.rs:14305
+msgid "&Stop"
+msgstr "Leállítá&s"
+
+#: src/main.rs:27959
+msgid "&Stop Playback and Record"
+msgstr "Lejátszás &leállítása és felvétel indítása"
+
+#: src/main.rs:8416
+msgid "&View"
+msgstr "&Nézet"
+
+#: src/main.rs:14111
+msgid "&Volume"
+msgstr "&Hangerő"
+
+msgid "&Win"
+msgstr "&Win"
+
+msgid "&Yes"
+msgstr "&Igen"
+
+msgid "'{}' is already assigned to '{}'. Reassign it to '{}'?"
+msgstr "A megadott „{}” billentyűkombináció már ehhez van rendelve: „{}”. Át kívánja rendelni ehhez: „{}”?"
+
+#: src/main.rs:22457
+msgid "0 programs"
+msgstr "0 műsor"
+
+msgid "A new version of %s is available. Here's what's new:"
+msgstr "Új verzió érhető el ehhez az alkalmazáshoz: %s. Újdonságok:"
+
+#: src/main.rs:11009
+msgid "A settings backup is already being saved."
+msgstr "Már folyamatban van a beállítások biztonsági mentése."
+
+msgid "A system-wide shortcut needs Ctrl, Alt, or Win, or it would take that key from every other program."
 msgstr ""
+"A rendszerszintű billentyűparancsnak tartalmaznia kell a Ctrl, Alt vagy Win módosítót; különben a megadott billentyűt a többi program nem tudná használni."
+
+#: src/main.rs:11248
+msgid "A verified recovery copy of your current settings, recordings and reminders is saved at {path}."
+msgstr "A jelenlegi beállítások, felvételi adatok és műsorkezdési értesítések ellenőrzött helyreállítási másolata: {path}."
+
+#: src/main.rs:10416 src/main.rs:10419
+msgid "About Accessible IPTV Client"
+msgstr "Az Accessible IPTV Client névjegye"
+
+#: src/main.rs:121
+msgid ""
+"Accessible IPTV Client is already running, but it did not respond. Wait a moment and try again, or close it from the notification area."
+msgstr ""
+"Az Accessible IPTV Client már fut, de nem válaszolt. Várjon egy pillanatot, majd próbálja újra, vagy zárja be az alkalmazást az értesítési területről."
+
+#: src/main.rs:10999 src/main.rs:11143 src/main.rs:11210
+msgid "Accessible IPTV backup (*.aiptv)|*.aiptv|All files (*.*)|*.*"
+msgstr "Az Accessible IPTV biztonsági mentése (*.aiptv)|*.aiptv|Minden fájl (*.*)|*.*"
+
+#: src/main.rs:21897
+msgid "Account saved in the list. OK in the Playlist Manager writes it."
+msgstr "A fiók adatait a program rögzítette a listában. A Lejátszási lista kezelése ablakban az OK gombbal véglegesítheti a módosítást."
+
+#: src/main.rs:21499 src/main.rs:22067
+msgid "Add &File"
+msgstr "&Fájl hozzáadása"
+
+#: src/main.rs:21505
+msgid "Add &Stalker Portal"
+msgstr "Stalker &Portal hozzáadása"
+
+#: src/main.rs:21500 src/main.rs:22066
+msgid "Add &URL"
+msgstr "&URL-cím hozzáadása"
+
+#: src/main.rs:21502
+msgid "Add &Xtream Codes"
+msgstr "&Xtream Codes hozzáadása"
+
+#: src/main.rs:22090
+msgid "Add EPG URL"
+msgstr "Műsorújság URL-címének hozzáadása"
+
+#: src/main.rs:22105
+msgid "Add EPG file"
+msgstr "Műsorújságfájl hozzáadása"
+
+#: src/main.rs:14415
+msgid "Add Named &Bookmark..."
+msgstr "&Könyvjelző hozzáadása…"
+
+#: src/main.rs:21303
+msgid "Add playlist file"
+msgstr "Lejátszási lista fájljának hozzáadása"
+
+#: src/main.rs:21516
+msgid "Add, edit, or remove playlists and accounts. OK saves and reloads."
+msgstr "Lejátszási listák és fiókok hozzáadása, szerkesztése vagy eltávolítása. Az OK gomb menti a módosításokat és újratölti a listákat."
+
+#: src/main.rs:32768
+msgid "All Channels ({})"
+msgstr "Összes csatorna ({})"
+
+#: src/main.rs:32501
+msgid "All recordings finished. Shutting down."
+msgstr "Minden felvétel befejeződött. A számítógép leállítása folyamatban."
+
+#: src/main.rs:32564
+msgid ""
+"All recordings have finished.\n"
+"\n"
+"The computer will shut down by itself. Seconds remaining: 60"
+msgstr ""
+"Minden felvétel befejeződött.\n"
+"\n"
+"A számítógép automatikusan leáll. Hátralévő idő: 60 másodperc."
+
+#: src/main.rs:32591
+msgid ""
+"All recordings have finished.\n"
+"\n"
+"The computer will shut down by itself. Seconds remaining: {next}"
+msgstr ""
+"Minden felvétel befejeződött.\n"
+"\n"
+"A számítógép automatikusan leáll. Hátralévő idő: {next} másodperc."
+
+#: src/main.rs:32364
+msgid "All shortcuts reset to defaults."
+msgstr "Minden billentyűparancs visszaállítva az alapértelmezett értékre."
+
+#: src/main.rs:6230
+msgid "All {limit} provider connection(s) are in use."
+msgstr "A szolgáltatónál nincs szabad kapcsolat ({limit} foglalt)."
+
+#: src/main.rs:6228
+msgid "All {limit} provider connection(s) are in use; {name} is playing."
+msgstr "A szolgáltatónál nincs szabad kapcsolat ({limit} foglalt); folyamatban lévő lejátszás: {name}."
+
+msgid "Application signature verification failed"
+msgstr "Az alkalmazás aláírásának ellenőrzése sikertelen"
+
+msgid "Application update failed"
+msgstr "Az alkalmazás frissítése nem sikerült"
+
+#: src/main.rs:14504
+msgid "Audio Output &Device...\tD"
+msgstr "Hang&kimeneti eszköz…\tD"
+
+#: src/main.rs:14441
+msgid "Audio Trac&k"
+msgstr "&Hangsáv"
+
+#: src/main.rs:15038
+msgid "Audio output device saved."
+msgstr "A hangkimeneti eszköz beállítása mentve."
+
+#: src/main.rs:14983
+msgid "Audio output devices can only be chosen with the full player. The basic player is in use because libVLC is not available."
+msgstr ""
+"A hangkimeneti eszköz csak a teljes értékű lejátszóban választható ki. A libVLC nem érhető el, ezért az alkalmazás az egyszerű lejátszót használja."
+
+#: src/main.rs:32436
+msgid "Audio track preferences saved."
+msgstr "A hangsávbeállítások mentve."
+
+#: src/main.rs:13810
+msgid "Audio tracks are not available with the MPV engine yet"
+msgstr "Az MPV lejátszómotorral még nem választhatók ki a hangsávok."
+
+#: src/main.rs:13812
+msgid "Audio tracks are not available with the basic player"
+msgstr "Az egyszerű lejátszóban nem választhatók ki a hangsávok."
+
+#: src/main.rs:9549
+msgid "Auto-check for &Updates"
+msgstr "Frissítések automatikus &keresése"
+
+#: src/main.rs:9623
+msgid "Automatic &Announcements"
+msgstr "Automatikus &bemondások"
+
+#: src/main.rs:14390
+msgid "Bac&k 60 Seconds"
+msgstr "Vissza &60 másodperccel"
+
+#: src/main.rs:16238
+msgid "Buffer size must be between 64 and 4096 MiB."
+msgstr "A puffer mérete 64 és 4096 MiB közötti lehet."
+
+#: src/main.rs:9597
+msgid "Built-in Playback &Engine"
+msgstr "Beépített lejátszó&motor"
+
+#: src/main.rs:10131
+msgid "Built-in playback engine set to {name}. It applies to the next playback."
+msgstr "A beépített lejátszómotor beállítása: {name}. A módosítás a következő lejátszáskor lép életbe."
+
+#: src/main.rs:25391
+msgid "C&heck Availability"
+msgstr "Elérhetőség &ellenőrzése"
+
+#: src/main.rs:27966
+msgid "C&lose"
+msgstr "Be&zárás"
+
+#: src/main.rs:25047
+msgid "CSV file (*.csv)|*.csv"
+msgstr "CSV-fájl (*.csv)|*.csv"
+
+#: src/main.rs:22998 src/main.rs:27496 src/main.rs:29809
+msgid "Calendar file (*.ics)|*.ics"
+msgstr "Naptárfájl (*.ics)|*.ics"
+
+#: src/main.rs:27963
+msgid "Cancel &This Recording"
+msgstr "A &felvétel megszakítása"
+
+#: src/main.rs:31235 src/main.rs:31568 src/main.rs:32052 src/main.rs:32094
+msgid "Cancelled"
+msgstr "Megszakítva"
+
+#: src/main.rs:31575
+msgid "Cancelled the selected download."
+msgstr "A kijelölt letöltés megszakítva."
+
+#: src/main.rs:31551 src/main.rs:31581
+msgid "Cancelling the selected download..."
+msgstr "A kijelölt letöltés megszakítása…"
+
+#: src/main.rs:11590
+msgid "Cannot find \"{query}\"."
+msgstr "Nem található: „{query}”."
+
+#: src/main.rs:8493
+msgid "Cast &To..."
+msgstr "Á&tküldés ide…"
+
+#: src/main.rs:8536
+msgid "Cast / &Connect..."
+msgstr "Átküldés / &kapcsolódás…"
+
+#: src/main.rs:7790
+msgid "Cast device search finished."
+msgstr "Az átküldésre alkalmas eszközök keresése befejeződött."
+
+#: src/main.rs:7812 src/main.rs:7813
+msgid "Casting to {name}."
+msgstr "Átküldés erre az eszközre: {name}."
+
+#: src/main.rs:7523 src/main.rs:7618
+msgid "Casting {channel} to {device}..."
+msgstr "Átküldés: {channel}. Cél: {device}…"
+
+#: src/main.rs:12243
+msgid "Catc&h-up..."
+msgstr "Műsor&archívum…"
+
+#: src/main.rs:30423
+msgid "Catch-up — {}"
+msgstr "Műsorarchívum – {}"
+
+#: src/main.rs:11930
+msgid "Catch-up..."
+msgstr "Műsorarchívum…"
+
+#: src/main.rs:32448
+msgid "Changes"
+msgstr "Változások"
+
+#: src/main.rs:4063
+msgid "Channel not found."
+msgstr "A csatorna nem található."
+
+#: src/main.rs:9647
+msgid "Check Forgejo for a newer release"
+msgstr "Újabb kiadás keresése a Forgejón"
+
+#: src/main.rs:8746
+msgid "Check Recording &Storage..."
+msgstr "Felvételek &tárhelyének ellenőrzése…"
+
+#: src/main.rs:9647
+msgid "Check for &Updates..."
+msgstr "&Frissítések keresése…"
+
+#: src/main.rs:30908 src/main.rs:31049
+msgid "Checking for a faster download..."
+msgstr "Gyorsabb letöltési lehetőség keresése…"
+
+#: src/main.rs:31941
+msgid "Checking {}..."
+msgstr "Ellenőrzés: {}…"
+
+#: src/main.rs:14119
+msgid "Choose &Audio Track"
+msgstr "&Hangsáv kiválasztása"
+
+#: src/main.rs:19234
+msgid "Choose a channel in the main window, then discover."
+msgstr "Jelöljön ki egy csatornát a főablakban, majd keressen eszközöket."
+
+#: src/main.rs:32321
+msgid "Choose a command to edit first."
+msgstr "Először jelölje ki a szerkesztendő parancsot."
+
+#: src/main.rs:31518 src/main.rs:31533
+msgid "Choose a download to cancel first."
+msgstr "Először jelölje ki a megszakítandó letöltést."
+
+#: src/main.rs:28180
+msgid "Choose a finished recording to delete first."
+msgstr "Először jelöljön ki egy befejeződött felvételt a törléshez."
+
+#: src/main.rs:22498
+msgid "Choose a programme to play first."
+msgstr "Először jelölje ki a lejátszandó műsort."
+
+#: src/main.rs:22521
+msgid "Choose a programme to schedule first."
+msgstr "Először jelölje ki, melyik műsor felvételét ütemezi."
+
+#: src/main.rs:28148
+msgid "Choose a recording to cancel first."
+msgstr "Először jelölje ki a megszakítandó felvételt."
+
+#: src/main.rs:27878
+msgid "Choose a reminder to delete first."
+msgstr "Először jelölje ki a törlendő értesítést."
+
+#: src/main.rs:27852
+msgid "Choose a reminder to edit first."
+msgstr "Először jelölje ki a szerkesztendő értesítést."
+
+#: src/main.rs:27897
+msgid "Choose a reminder to export first."
+msgstr "Először jelölje ki az exportálandó értesítést."
+
+#: src/main.rs:25602
+msgid "Choose a saved position to check first."
+msgstr "Az ellenőrzéshez először jelöljön ki egy mentett lejátszási pozíciót."
+
+#: src/main.rs:30211 src/main.rs:30221
+msgid "Choose a waiting recording first."
+msgstr "Először jelöljön ki egy várakozó felvételt."
+
+#: src/main.rs:21173
+msgid "Choose an entry first."
+msgstr "Először jelöljön ki egy elemet."
+
+#: src/main.rs:21440
+msgid "Choose an entry to edit first."
+msgstr "Először jelölje ki a szerkesztendő elemet."
+
+#: src/main.rs:21148
+msgid "Choose an entry to remove first."
+msgstr "Először jelölje ki az eltávolítandó elemet."
+
+#: src/main.rs:21089
+msgid "Choose an entry to rename first."
+msgstr "Először jelölje ki az átnevezendő elemet."
+
+#: src/main.rs:10006
+msgid "Choose the folder for recordings and downloads"
+msgstr "Válassza ki a felvételek és letöltések mappáját"
+
+#: src/main.rs:25394
+msgid "Clear &All"
+msgstr "Ö&sszes törlése"
+
+#: src/main.rs:27817
+msgid "Clear &All Reminders"
+msgstr "Ö&sszes értesítés törlése"
+
+msgid "Close the app"
+msgstr "Az alkalmazás bezárása"
+
+#: src/main.rs:8499
+msgid "Close the application"
+msgstr "Az alkalmazás bezárása"
+
+#: src/main.rs:32288
+msgid "Commands"
+msgstr "Parancsok"
+
+msgid "Configure shortcut for {}:"
+msgstr "Állítsa be a billentyűparancsot ehhez: {}"
+
+#: src/main.rs:7579
+msgid "Connected to {device}. Plays will go to it."
+msgstr "Csatlakozva: {device}. A lejátszás ezen az eszközön történik."
+
+#: src/main.rs:29568
+msgid "Connections needed: {peak}. Account limit: {limit}."
+msgstr "Egyszerre {peak} kapcsolatra van szükség. A fiókhoz beállított felső határ {limit} kapcsolat."
+
+#: src/main.rs:8591
+msgid "Continue &Watching..."
+msgstr "&Folytatásra váró tartalmak…"
+
+#: src/main.rs:9330 src/main.rs:24588 src/main.rs:31958
+msgid "Copy &Details"
+msgstr "&Adatok másolása"
+
+#: src/main.rs:21533 src/main.rs:22070
+msgid "Copy &URL"
+msgstr "URL-cím máso&lása"
+
+#: src/main.rs:9661
+msgid "Copy Log and &Debug Information"
+msgstr "Napló- és &hibakeresési adatok másolása"
+
+#: src/main.rs:10569
+msgid "Could not copy diagnostic information: the clipboard is unavailable."
+msgstr "A diagnosztikai információk nem másolhatók: a vágólap nem érhető el."
+
+msgid "Could not determine a cache directory: neither XDG_CACHE_HOME nor HOME is set"
+msgstr "Nem sikerült meghatározni a gyorsítótár mappáját: sem az XDG_CACHE_HOME, sem a HOME környezeti változó nincs beállítva."
+
+msgid "Could not determine the update log directory."
+msgstr "Nem sikerült meghatározni a frissítési napló mappáját."
+
+#: src/main.rs:11223
+msgid "Could not import settings: cannot read that file."
+msgstr "Nem sikerült importálni a beállításokat: a fájl nem olvasható."
+
+msgid "Could not install the update. The previous version was restored."
+msgstr "Nem sikerült telepíteni a frissítést. Az előző verzió visszaállítása megtörtént."
+
+#: src/main.rs:3893
+msgid "Could not load What's on Now."
+msgstr "Nem sikerült betölteni a Most adásban listát."
+
+#: src/main.rs:7349
+msgid "Could not load episodes: {error}"
+msgstr "Nem sikerült betölteni az epizódokat: {error}"
+
+#: src/main.rs:3885
+msgid "Could not load guide information."
+msgstr "Nem sikerült betölteni a műsorinformációkat."
+
+#: src/main.rs:19409
+msgid "Could not load subtitles: {error}"
+msgstr "Nem sikerült betölteni a feliratokat: {error}"
+
+#: src/main.rs:3889
+msgid "Could not load the current programme."
+msgstr "Nem sikerült betölteni az aktuális műsort."
+
+#: src/main.rs:12719
+msgid "Could not locate {name} executable."
+msgstr "A következő lejátszóprogram futtatható fájlja nem található: {name}."
+
+#: src/main.rs:1421
+msgid "Could not move reminders into their file: {error}"
+msgstr "Nem sikerült áthelyezni az értesítéseket a számukra kijelölt fájlba: {error}"
+
+msgid "Could not move the current application. The current app was kept."
+msgstr "Nem sikerült áthelyezni az alkalmazást; a jelenlegi verzió változatlanul megmaradt."
+
+msgid "Could not reach the update server: %s"
+msgstr "Nem sikerült elérni a frissítési kiszolgálót: %s"
+
+#: src/main.rs:3040 src/main.rs:3095
+msgid "Could not resolve the stream link in time."
+msgstr "Nem sikerült időben meghatározni az adás URL-címét."
+
+#: src/main.rs:17758
+msgid "Could not restore subtitle timing"
+msgstr "Nem sikerült visszaállítani a felirat időzítését"
+
+msgid "Could not restore the previous version. Recover it from:"
+msgstr "Nem sikerült visszaállítani az előző verziót. A következő helyről állíthatja helyre:"
+
+#: src/main.rs:10136
+msgid "Could not save the built-in playback engine setting."
+msgstr "Nem sikerült menteni a beépített lejátszómotor beállítását."
+
+#: src/main.rs:1338
+msgid "Could not save the {key} setting: {error}"
+msgstr "Nem sikerült menteni a következő beállítást: {key}. Hiba: {error}"
+
+#: src/main.rs:12886
+msgid "Could not start {name}: {error}"
+msgstr "Nem sikerült elindítani a következő lejátszót: {name}. Hiba: {error}"
+
+msgid "Current version is not a valid semver."
+msgstr "A jelenlegi verziószám nem felel meg a szemantikus verziószámozás szabályainak."
+
+#: src/main.rs:9579 src/main.rs:10919
+msgid "Custom"
+msgstr "Egyéni"
+
+#: src/main.rs:10920
+msgid "Custom player set."
+msgstr "Egyéni lejátszó beállítva."
+
+msgid "Customize Keyboard Shortcuts"
+msgstr "Billentyűparancsok testreszabása"
+
+#: src/main.rs:14123
+msgid "Default"
+msgstr "Alapértelmezett"
+
+#: src/main.rs:30306
+msgid "Delete\tDel"
+msgstr "Törlés\tDel"
+
+#: src/main.rs:21155
+msgid ""
+"Delete the playlist “{label}”?\n"
+"\n"
+"This removes it from the list of playlists. It cannot be undone."
+msgstr ""
+"Biztosan törli a következő lejátszási listát: „{label}”?\n"
+"\n"
+"Ezzel eltávolítja a lejátszási listák közül. A művelet nem vonható vissza."
+
+msgid "Detected: (none)"
+msgstr "Észlelt billentyűkombináció: (nincs)"
+
+msgid "Detected: {}"
+msgstr "Észlelt billentyűkombináció: {}"
+
+#: src/main.rs:7729
+msgid "Disconnect from device"
+msgstr "Kapcsolat bontása az eszközzel"
+
+#: src/main.rs:7686
+msgid "Disconnected from {device}."
+msgstr "Kapcsolat bontva: {device}."
+
+#: src/main.rs:31269 src/main.rs:32064
+msgid "Done"
+msgstr "Kész"
+
+#: src/main.rs:32037
+msgid "Done ({})"
+msgstr "Kész ({})"
+
+#: src/main.rs:32051
+msgid "Download cancelled"
+msgstr "Letöltés megszakítva"
+
+#: src/main.rs:31356
+msgid "Download ended early: {}"
+msgstr "A letöltés idő előtt befejeződött: {}"
+
+#: src/main.rs:31301 src/main.rs:31323
+msgid "Download failed: {}"
+msgstr "Sikertelen letöltés: {}"
+
+#: src/main.rs:32067
+msgid "Download finished: {name}"
+msgstr "Letöltés befejezve: {name}"
+
+#: src/main.rs:31274
+msgid "Download finished: {}"
+msgstr "Letöltés befejezve: {}"
+
+#: src/main.rs:10013
+msgid "Download folder updated."
+msgstr "A letöltési mappa módosítva."
+
+#: src/main.rs:30936
+msgid "Downloading {title}..."
+msgstr "Letöltés: {title}…"
+
+#: src/main.rs:31483
+msgid "Downloads"
+msgstr "Letöltések"
+
+#: src/main.rs:8498
+msgid "E&xit"
+msgstr "&Kilépés"
+
+#: src/main.rs:18321
+msgid "E&xit Full Screen"
+msgstr "Kilépés a &teljes képernyős nézetből"
+
+#: src/main.rs:14609
+msgid "E&xit Player"
+msgstr "Kilépés a &lejátszóból"
+
+#: src/main.rs:9608
+msgid "E&xport Settings..."
+msgstr "Beállítások e&xportálása…"
+
+#: src/main.rs:22090
+msgid "EPG URL (XMLTV):"
+msgstr "Műsorújság URL-címe (XMLTV):"
+
+#: src/main.rs:22176
+msgid "EPG sources saved. Reloading guide..."
+msgstr "Műsorújság-források mentve. A műsorújság újratöltése…"
+
+#: src/main.rs:12142
+msgid "EPG — {}"
+msgstr "Műsorújság – {}"
+
+#: src/main.rs:30175
+msgid "Edit &Times..."
+msgstr "&Időpontok módosítása…"
+
+#: src/main.rs:21446
+msgid "Edit Playlist"
+msgstr "Lejátszási lista szerkesztése"
+
+#: src/main.rs:32334
+msgid "Edit Shortcut"
+msgstr "Billentyűparancs szerkesztése"
+
+#: src/main.rs:31352
+msgid "Ended early"
+msgstr "Idő előtt befejeződött"
+
+#: src/main.rs:9386
+msgid "Enter a whole number of MiB."
+msgstr "MiB-ban kifejezett egész számot adjon meg."
+
+#: src/main.rs:15198
+msgid "Enter a whole number of fade-out seconds."
+msgstr "A fokozatos lehalkítás időtartamát egész másodpercben adja meg."
+
+#: src/main.rs:15167 src/main.rs:15171
+msgid "Enter a whole number of minutes between 0 and 1440."
+msgstr "0 és 1440 közötti egész számot adjon meg percben."
+
+#: src/main.rs:15202
+msgid "Enter fade-out seconds between 0 and {fade_cap}."
+msgstr "A fokozatos lehalkítás időtartama 0 és {fade_cap} másodperc közötti lehet."
+
+#: src/main.rs:21027
+msgid "Entry"
+msgstr "Bejegyzés"
+
+#: src/main.rs:27820
+msgid "Export to &Calendar..."
+msgstr "Exportálás &naptárba…"
+
+msgid "Failed to create cache directory"
+msgstr "Nem sikerült létrehozni a gyorsítótár mappáját"
+
+msgid "Failed to create file"
+msgstr "Nem sikerült létrehozni a fájlt"
+
+msgid "Failed to create private download directory"
+msgstr "Nem sikerült létrehozni a védett letöltési mappát"
+
+msgid "Failed to determine exe path"
+msgstr "Nem sikerült meghatározni a futtatható fájl elérési útját"
+
+msgid "Failed to get current exe path"
+msgstr "Nem sikerült meghatározni a jelenlegi futtatható fájl elérési útját"
+
+msgid "Failed to get exe directory"
+msgstr "Nem sikerült meghatározni a futtatható fájl mappáját"
+
+msgid "Failed to launch update helper"
+msgstr "Nem sikerült elindítani a frissítési segédprogramot"
+
+msgid "Failed to launch update script"
+msgstr "Nem sikerült elindítani a frissítési parancsfájlt"
+
+msgid "Failed to mount disk image"
+msgstr "Nem sikerült csatolni a lemezképet"
+
+msgid "Failed to open disk image"
+msgstr "Nem sikerült megnyitni a lemezképet"
+
+msgid "Failed to parse release JSON"
+msgstr "Nem sikerült feldolgozni a kiadás JSON-adatait"
+
+msgid "Failed to read file for verification"
+msgstr "Nem sikerült beolvasni a fájlt az ellenőrzéshez"
+
+msgid "Failed to read signature"
+msgstr "Nem sikerült beolvasni az aláírást"
+
+msgid "Failed to rename verified file"
+msgstr "Nem sikerült átnevezni az ellenőrzött fájlt"
+
+msgid "Failed to stage the application"
+msgstr "Nem sikerült előkészíteni az alkalmazást a telepítéshez"
+
+msgid "Failed to start installation"
+msgstr "Nem sikerült elindítani a telepítést"
+
+msgid "Failed to unmount disk image"
+msgstr "Nem sikerült leválasztani a lemezképet"
+
+msgid "Failed to write file"
+msgstr "Nem sikerült írni a fájlba"
+
+#: src/main.rs:32633
+msgid "Favorites ({favorite_count})"
+msgstr "Kedvencek ({favorite_count})"
+
+#: src/main.rs:11527
+msgid "Fin&d"
+msgstr "Ke&resés"
+
+#: src/main.rs:14397
+msgid "For&ward 60 Seconds"
+msgstr "Előre 6&0 másodperccel"
+
+#: src/main.rs:11587
+msgid "Found \"{query}\"."
+msgstr "Találat: „{query}”."
+
+#: src/main.rs:7785
+msgid "Found {count} cast device(s). Choose one and press Play."
+msgstr "Átküldésre alkalmas eszközök száma: {count}. Jelöljön ki egyet, majd válassza a Lejátszás gombot."
+
+#: src/main.rs:8629
+msgid "Go to Channel &Number..."
+msgstr "Ugrás &csatornaszámra…"
+
+#: src/main.rs:3449
+msgid "Guide failed to load: {error}"
+msgstr "Nem sikerült betölteni a műsorújságot: {error}"
+
+#: src/main.rs:3609
+msgid "Guide information loaded."
+msgstr "Műsorinformációk betöltve."
+
+#: src/main.rs:3415
+msgid "Guide loaded: {channels} channels, {programmes} programmes.{note}"
+msgstr "Műsorújság betöltve: {channels} csatorna, {programmes} műsor.{note}"
+
+#: src/main.rs:9615
+msgid "I&mport Settings..."
+msgstr "Beállítások &importálása…"
+
+#: src/main.rs:26239 src/main.rs:26265
+msgid "IPTV (*.aiptvfav)|*.aiptvfav"
+msgstr "IPTV-kedvenclista (*.aiptvfav)|*.aiptvfav"
+
+#: src/main.rs:10577
+msgid "Import EPG (XMLTV)"
+msgstr "Műsorújság importálása (XMLTV)"
+
+#: src/main.rs:8460
+msgid "Import EPG to &DB"
+msgstr "Műsorújság &importálása az adatbázisba"
+
+#: src/main.rs:11159
+msgid "Import stopped: the recovery copy could not be created: {error} Your settings are unchanged."
+msgstr "Az importálás megszakadt, mert nem sikerült létrehozni a helyreállítási másolatot ({error}). A beállítások nem változtak."
+
+#: src/main.rs:11180
+msgid "Import stopped: the recovery copy could not be verified after writing. Your settings are unchanged."
+msgstr "Az importálás megszakadt: az elkészült helyreállítási másolat ellenőrzése sikertelen. A beállítások nem változtak."
+
+#: src/main.rs:11199
+msgid "Import stopped: {blocker}. Finish or stop them, then import. Your settings are unchanged."
+msgstr ""
+"Az importálás megszakadt: {blocker}. Várja meg a befejezést, vagy állítsa le a folyamatban lévő műveleteket, majd próbálja újra az importálást."
+
+#: src/main.rs:10635
+msgid "Importing EPG data..."
+msgstr "Műsorújság adatainak importálása…"
+
+msgid "Info"
+msgstr "Tájékoztatás"
+
+msgid "Invalid application executable"
+msgstr "Érvénytelen futtatható alkalmazásfájl"
+
+msgid "Invalid application executable."
+msgstr "Érvénytelen futtatható alkalmazásfájl."
+
+msgid "Invalid application metadata"
+msgstr "Érvénytelen alkalmazás-metaadatok"
+
+msgid "Invalid public key"
+msgstr "Érvénytelen nyilvános kulcs"
+
+msgid "Invalid signature"
+msgstr "Érvénytelen aláírás"
+
+#: src/main.rs:27985
+msgid "Kept watching. {name_k} will record when a provider connection is free."
+msgstr "A lejátszás folytatódik. Várakozó felvétel: {name_k}. A rögzítés megkezdődik, amint felszabadul egy szolgáltatói kapcsolat."
+
+msgid "Latest release does not include downloadable assets."
+msgstr "A legújabb kiadáshoz nem tartoznak letölthető fájlok."
+
+msgid "Latest release tag is not a valid semver."
+msgstr "A legújabb kiadás címkéje nem érvényes szemantikus verziószám."
+
+#: src/main.rs:14105
+msgid "Live"
+msgstr "Élő adás"
+
+#: src/main.rs:9869
+msgid "Live TV and catch-up view."
+msgstr "Élő TV és műsorarchívum nézete."
+
+#: src/main.rs:14457
+msgid "Load Subtitle &File..."
+msgstr "Felirat&fájl betöltése…"
+
+#: src/main.rs:2534 src/main.rs:2706 src/main.rs:9769
+msgid "Load cancelled. Browsing previous channels..."
+msgstr "A betöltés megszakítva. A korábbi csatornák böngészése…"
+
+#: src/main.rs:2624
+msgid "Load cancelled. Searching previous channels..."
+msgstr "A betöltés megszakítva. Keresés a korábbi csatornák között…"
+
+#: src/main.rs:19399
+msgid "Loaded {count} subtitle cues."
+msgstr "Betöltött feliratrészletek száma: {count}."
+
+#: src/main.rs:22605
+msgid "Loading What's on Now..."
+msgstr "A Most adásban lista betöltése…"
+
+#: src/main.rs:30536
+msgid "Loading catch-up programmes..."
+msgstr "Archív műsorok betöltése…"
+
+#: src/main.rs:12009
+msgid "Loading current programme..."
+msgstr "Aktuális műsor betöltése…"
+
+#: src/main.rs:7136
+msgid "Loading episodes..."
+msgstr "Epizódok betöltése…"
+
+#: src/main.rs:12260
+msgid "Loading guide information..."
+msgstr "Műsorinformációk betöltése…"
+
+#: src/main.rs:2407
+msgid "Loading playlist..."
+msgstr "Lejátszási lista betöltése…"
+
+#: src/main.rs:6875
+msgid "Loading video on demand catalogue..."
+msgstr "Az igény szerinti videók katalógusának betöltése…"
+
+#: src/main.rs:14319
+msgid "Local Live &Buffer..."
+msgstr "Élő adás helyi &tárolása…"
+
+#: src/main.rs:16249
+msgid "Local live buffer disabled."
+msgstr "Az élő adás helyi tárolása kikapcsolva."
+
+#: src/main.rs:16247
+msgid "Local live buffer settings saved."
+msgstr "Az élő adás helyi tárolásának beállításai mentve."
+
+#: src/main.rs:10567
+msgid "Log and debug information copied."
+msgstr "A napló és a hibakeresési információk a vágólapra kerültek."
+
+msgid "Log:"
+msgstr "Napló:"
+
+#: src/main.rs:19227
+msgid "Looking for cast devices for {name}..."
+msgstr "Átküldésre alkalmas eszközök keresése ehhez: {name}…"
+
+#: src/main.rs:7700
+msgid "Looking for cast devices..."
+msgstr "Átküldésre alkalmas eszközök keresése…"
+
+#: src/main.rs:31810
+msgid "Looking for provider accounts..."
+msgstr "Szolgáltatói fiókok keresése…"
+
+#: src/main.rs:16668
+msgid "MPEG-TS (*.ts)|*.ts"
+msgstr "MPEG-TS-fájl (*.ts)|*.ts"
+
+#: src/main.rs:9591
+msgid "MPV (experimental)"
+msgstr "MPV (kísérleti)"
+
+#: src/main.rs:32298
+msgid "Main window"
+msgstr "Főablak"
+
+#: src/main.rs:20009
+msgid "Matroska (*.mkv)|*.mkv"
+msgstr "Matroska-fájl (*.mkv)|*.mkv"
+
+#: src/main.rs:9580
+msgid "Media Player to &Use"
+msgstr "&Használandó médialejátszó"
+
+#: src/main.rs:10112
+msgid "Media player set to {name}."
+msgstr "Beállított médialejátszó: {name}."
+
+#: src/main.rs:9522
+msgid "Minimize to System &Tray"
+msgstr "Minimalizálás a &rendszertálcára"
+
+#: src/main.rs:9377
+msgid "Minimum Free Space"
+msgstr "Minimális szabad tárhely"
+
+#: src/main.rs:9393
+msgid "Minimum free space before recording: {normalized} MiB."
+msgstr "Felvételhez szükséges minimális szabad tárhely: {normalized} MiB."
+
+#: src/main.rs:9376
+msgid "Minimum free space to keep on the recordings drive, in MiB (0-65536):"
+msgstr "A felvételek tárolására használt meghajtón fenntartandó minimális szabad tárhely MiB-ban (0–65536):"
+
+#: src/main.rs:16193
+msgid "Minutes must be between 0 and 30."
+msgstr "A percek száma 0 és 30 közötti lehet."
+
+#: src/main.rs:14422
+msgid "Named &Bookmarks..."
+msgstr "Könyv&jelzők…"
+
+#: src/main.rs:7783
+msgid "No cast devices found. Check the TV is on and on this network, then Refresh."
+msgstr ""
+"Nem található átküldésre alkalmas eszköz. Ellenőrizze, hogy a televízió be van-e kapcsolva, és ugyanahhoz a hálózathoz csatlakozik-e, majd válassza a Frissítés gombot."
+
+#: src/main.rs:6930
+msgid "No catalogue loaded yet."
+msgstr "Még nincs betöltve katalógus."
+
+#: src/main.rs:3629
+msgid "No catch-up programmes available for this channel."
+msgstr "Ehhez a csatornához nem érhetők el archív műsorok."
+
+#: src/main.rs:2747 src/main.rs:2751 src/main.rs:2804 src/main.rs:12319 src/main.rs:12338 src/main.rs:12342
+msgid "No channel selected. Choose a channel in Channels first."
+msgstr "Nincs kijelölve csatorna. Először jelöljön ki egyet a Csatornák listájában."
+
+#: src/main.rs:25729
+msgid "No channels watched yet."
+msgstr "Még nem játszott le egyetlen csatornát sem."
+
+#: src/main.rs:3663 src/main.rs:3669 src/main.rs:12013
+msgid "No current programme to catch up."
+msgstr "A műsorújságban nem található aktuális műsor az archív lejátszáshoz."
+
+#: src/main.rs:12727
+msgid "No custom player path is configured."
+msgstr "Nincs megadva az egyéni lejátszó elérési útja."
+
+#: src/main.rs:30464
+msgid "No description for this programme."
+msgstr "Ehhez a műsorhoz nincs leírás."
+
+#: src/main.rs:7737
+msgid "No devices yet. Refresh to search your network."
+msgstr "Még nincsenek eszközök a listában. A hálózati keresés elindításához válassza a Frissítés gombot."
+
+#: src/main.rs:31474
+msgid "No downloads yet. Downloads start from a channel's Catch-up dialog."
+msgstr "Még nincsenek letöltések. A letöltéseket a csatorna Műsorarchívum ablakából indíthatja."
+
+#: src/main.rs:3597
+msgid "No guide information for this channel."
+msgstr "Ehhez a csatornához nincs műsorinformáció."
+
+#: src/main.rs:3760
+msgid "No guide information is loaded yet."
+msgstr "Még nincsenek betöltve műsorinformációk."
+
+#: src/main.rs:6920 src/main.rs:7264
+msgid "No item selected."
+msgstr "Nincs kijelölve elem."
+
+#: src/main.rs:22430 src/main.rs:30125
+msgid "No items yet."
+msgstr "Még nincsenek elemek."
+
+msgid "No key detected"
+msgstr "A program nem érzékelt billentyűlenyomást."
+
+#: src/main.rs:189
+msgid "No playlist loaded. Channel list is empty."
+msgstr "Nincs betöltve lejátszási lista. A csatornalista üres."
+
+#: src/main.rs:9969
+msgid "No recordings are in progress."
+msgstr "Nincs folyamatban felvétel."
+
+msgid "No release has a valid semver tag."
+msgstr "Egyetlen kiadásnak sincs érvényes szemantikus verziócímkéje."
+
+msgid "No release notes provided."
+msgstr "Nincsenek kiadási megjegyzések."
+
+#: src/main.rs:27810
+msgid "No reminders set."
+msgstr "Nincs beállítva értesítés."
+
+#: src/main.rs:7384
+msgid "No results for {query}."
+msgstr "Nincs találat erre: „{query}”."
+
+#: src/main.rs:30136
+msgid "No scheduled recordings."
+msgstr "Nincsenek ütemezett felvételek."
+
+#: src/main.rs:11319 src/main.rs:11331
+msgid "No subtitle is showing."
+msgstr "Jelenleg nincs megjelenített felirat."
+
+#: src/main.rs:14448
+msgid "No subtitle tracks available"
+msgstr "Nincsenek elérhető feliratsávok"
+
+msgid "No updates available."
+msgstr "Nincs elérhető frissítés."
+
+msgid "No updates available. Latest version: %s"
+msgstr "Nincs elérhető frissítés. Legújabb verzió: %s"
+
+#: src/main.rs:7688
+msgid "Not connected to a cast device."
+msgstr "Nincs kapcsolat átküldésre alkalmas eszközzel."
+
+msgid "Not running from an AppImage; cannot self-update."
+msgstr "Az alkalmazás nem AppImage-csomagból fut, ezért nem tudja automatikusan frissíteni magát."
+
+#: src/main.rs:14740
+msgid "Nothing is playing."
+msgstr "Nincs folyamatban lejátszás."
+
+#: src/main.rs:14738 src/main.rs:18497
+msgid "Now playing: {name}"
+msgstr "Aktuális lejátszás: {name}"
+
+#: src/main.rs:28199
+msgid "Only finished recordings can be deleted."
+msgstr "Csak befejeződött felvételek törölhetők."
+
+#: src/main.rs:9654
+msgid "Open &Logs Folder"
+msgstr "&Naplómappa megnyitása"
+
+#: src/main.rs:9638
+msgid "Open the User Guide"
+msgstr "A felhasználói útmutató megnyitása"
+
+#: src/main.rs:10268
+msgid "Opened the logs folder."
+msgstr "A naplómappa megnyitva."
+
+#: src/main.rs:10002
+msgid "Opened the recordings folder."
+msgstr "A felvételek mappája megnyitva."
+
+#: src/main.rs:2998
+msgid "Padding must be between 0 and 180 minutes."
+msgstr "A ráhagyás 0 és 180 perc közötti érték lehet."
+
+#: src/main.rs:21650
+msgid "Password (optional)"
+msgstr "Jelszó (nem kötelező)"
+
+#: src/main.rs:12515
+msgid "Play from &Beginning"
+msgstr "Lejátszás az &elejétől"
+
+#: src/main.rs:8522
+msgid "Play/&Pause"
+msgstr "Lejátszás / szü&neteltetés"
+
+#: src/main.rs:14411
+msgid "Playback &Time"
+msgstr "Lejátszási &idő"
+
+#: src/main.rs:27999
+msgid "Playback did not stop; the recording stays waiting."
+msgstr "A lejátszás nem állt le; a felvétel továbbra is várakozik."
+
+#: src/main.rs:12876
+msgid "Playing {title} in {name}."
+msgstr "{title} lejátszása ezzel: {name}."
+
+#: src/main.rs:333
+msgid "Playlist &view"
+msgstr "Lejátszási lista &nézete"
+
+#: src/main.rs:21320
+msgid "Playlist URL:"
+msgstr "Lejátszási lista URL-címe:"
+
+#: src/main.rs:21446
+msgid "Playlist location:"
+msgstr "Lejátszási lista helye:"
+
+#: src/main.rs:21575
+msgid "Playlists saved. Reloading..."
+msgstr "Lejátszási listák mentve. Újratöltés…"
+
+#: src/main.rs:21638
+msgid "Portal URL"
+msgstr "Portál URL-címe"
+
+#: src/main.rs:8615
+msgid "Pre&vious Channel"
+msgstr "&Előző csatorna"
+
+#: src/main.rs:14538
+msgid "Pre&vious Episode"
+msgstr "Előző &epizód"
+
+#: src/main.rs:9598
+msgid "Preferred &Audio Track..."
+msgstr "&Előnyben részesített hangsáv…"
+
+#: src/main.rs:13564
+msgid "Preparing the player..."
+msgstr "A lejátszó előkészítése…"
+
+msgid "Preparing update..."
+msgstr "Frissítés előkészítése…"
+
+#: src/main.rs:23333 src/main.rs:25484
+msgid "Previously saved content"
+msgstr "Korábban mentett tartalom"
+
+#: src/main.rs:8739
+msgid "Programme &Reminders..."
+msgstr "&Értesítések műsorkezdés előtt…"
+
+#: src/main.rs:8464
+msgid "Programme Guide by &Time..."
+msgstr "Műsorújság &időpont szerint…"
+
+#: src/main.rs:26742
+msgid "Programme guide assignment saved."
+msgstr "A műsorújság hozzárendelése mentve."
+
+#: src/main.rs:25382
+msgid "Programmes to resume"
+msgstr "Folytatásra váró műsorok"
+
+#: src/main.rs:23354
+msgid "Provider unavailable — try again"
+msgstr "A szolgáltató nem érhető el. Próbálkozzon újra."
+
+#: src/main.rs:12239
+msgid "R&eminders..."
+msgstr "&Értesítések műsorkezdés előtt…"
+
+#: src/main.rs:21707
+msgid "Randomise &MAC"
+msgstr "Véletlenszerű &MAC-cím generálása"
+
+#: src/main.rs:21531
+msgid "Re&fresh"
+msgstr "F&rissítés"
+
+#: src/main.rs:14326
+msgid "Re&wind Live TV..."
+msgstr "Élő adás &visszatekerése…"
+
+#: src/main.rs:14485
+msgid "Read &Current Subtitle"
+msgstr "Aktuális felirat &felolvasása"
+
+#: src/main.rs:14466
+msgid "Read Embedded Subtitle &Track..."
+msgstr "Beágyazott felirat&sáv felolvasása…"
+
+#: src/main.rs:8910
+msgid "Recent subtitles"
+msgstr "Legutóbbi feliratok"
+
+#: src/main.rs:25733
+msgid "Recently watched channels"
+msgstr "Legutóbb lejátszott csatornák"
+
+#: src/main.rs:12219
+msgid "Record &Daily"
+msgstr "Rögzítés &naponta"
+
+#: src/main.rs:12221
+msgid "Record &Series"
+msgstr "Azonos című műsorok &rögzítése"
+
+#: src/main.rs:12220
+msgid "Record &Weekly"
+msgstr "Rögzítés &hetente"
+
+#: src/main.rs:8723
+msgid "Record the selected channel"
+msgstr "A kijelölt csatorna felvétele"
+
+#: src/main.rs:14591
+msgid "Recording &Chapters..."
+msgstr "A felvétel &fejezetei…"
+
+#: src/main.rs:30178
+msgid "Recording &Conflicts..."
+msgstr "Felvételi ü&tközések…"
+
+#: src/main.rs:8810
+msgid "Recording &Format"
+msgstr "Rögzítési f&ormátum"
+
+#: src/main.rs:8767
+msgid "Recording &Library..."
+msgstr "&Felvételtár…"
+
+#: src/main.rs:8774
+msgid "Recording Connection &Limits..."
+msgstr "Felvételi &kapcsolatok korlátai…"
+
+#: src/main.rs:8819
+msgid "Recording Problem &Times..."
+msgstr "Felvételi &problémák időpontjai…"
+
+#: src/main.rs:6303
+msgid "Recording conflict: {name} is waiting for a provider connection. Playback continues; open Scheduled Recordings to decide."
+msgstr ""
+"Felvételi ütközés. A következő felvétel szabad szolgáltatói kapcsolatra vár: {name}. A lejátszás folytatódik. A továbbiakról az Ütemezett felvételek ablakban dönthet."
+
+#: src/main.rs:6516
+msgid "Recording failed: {name}"
+msgstr "Sikertelen felvétel: {name}"
+
+#: src/main.rs:9236
+msgid ""
+"Recording folder: {}\n"
+"Free space: {} MiB\n"
+"Required reserve: {reserve} MiB.\n"
+"\n"
+"This check does not guarantee sufficient space for the entire recording."
+msgstr ""
+"Felvételi mappa: {}\n"
+"Szabad hely: {} MiB\n"
+"Előírt szabad hely: {reserve} MiB.\n"
+"\n"
+"Az ellenőrzés nem garantálja, hogy a teljes felvételhez elegendő tárhely áll rendelkezésre."
+
+#: src/main.rs:10096
+msgid "Recording format: {label}."
+msgstr "Rögzítési formátum: {label}."
+
+#: src/main.rs:28030
+msgid "Recording of {name_c} canceled."
+msgstr "Felvétel megszakítva: {name_c}."
+
+#: src/main.rs:6508
+msgid "Recording saved: {name} ({mb} MB)"
+msgstr "Felvétel mentve: {name} ({mb} MB)"
+
+#: src/main.rs:11857
+msgid "Recording scheduled: {title} at {time}."
+msgstr "Felvétel ütemezve: {title}, időpont: {time}."
+
+#: src/main.rs:9250
+msgid "Recording storage shown."
+msgstr "A felvételek tárhelyadatai megjelenítve."
+
+#: src/main.rs:6013
+msgid "Recording {display}."
+msgstr "Felvétel folyamatban: {display}."
+
+#: src/main.rs:5592 src/main.rs:5876
+msgid "Recording {name} to {path}."
+msgstr "Felvétel folyamatban: {name}. Mentés helye: {path}."
+
+#: src/main.rs:11185
+msgid "Recovery copy saved and verified. Now choose the backup to import."
+msgstr "A helyreállítási másolat mentése és ellenőrzése sikerült. Most válassza ki az importálandó biztonsági mentést."
+
+#: src/main.rs:21270
+msgid "Refreshing account..."
+msgstr "Fiók frissítése…"
+
+#: src/main.rs:21257 src/main.rs:21263
+msgid "Refreshing playlist..."
+msgstr "Lejátszási lista frissítése…"
+
+#: src/main.rs:13862
+msgid "Refreshing stream…"
+msgstr "Adás frissítése…"
+
+#: src/main.rs:21274
+msgid "Refreshing..."
+msgstr "Frissítés…"
+
+#: src/main.rs:8561
+msgid "Remember &Volume for Each Channel"
+msgstr "Hangerő megjegyzése &csatornánként"
+
+#: src/main.rs:4097
+msgid "Remind &Again in 5 Minutes"
+msgstr "Újabb értesítés &5 perc múlva"
+
+#: src/main.rs:4104
+msgid "Remind at &Programme Start"
+msgstr "Értesítés a műsor &kezdetekor"
+
+#: src/main.rs:11730
+msgid "Reminder set for {title} at {time}."
+msgstr "Értesítés beállítva: {title}, időpont: {time}."
+
+#: src/main.rs:27758
+msgid "Reminders"
+msgstr "Értesítések"
+
+#: src/main.rs:11715 src/main.rs:11739
+msgid "Reminders can only be set for programmes that have not started."
+msgstr "Csak olyan műsorhoz állítható be értesítés, amely még nem kezdődött el."
+
+#: src/main.rs:25639
+msgid "Removed from Continue Watching."
+msgstr "Eltávolítva a Folytatásra váró tartalmak listájából."
+
+#: src/main.rs:21532 src/main.rs:22069
+msgid "Rena&me"
+msgstr "Át&nevezés"
+
+msgid "Reset &All to Defaults"
+msgstr "Ö&sszes visszaállítása alapértelmezésre"
+
+msgid "Reset Shortcuts"
+msgstr "Billentyűparancsok visszaállítása"
+
+msgid "Reset all shortcuts in this tab to their default values?"
+msgstr "Visszaállítja az ezen a lapon szereplő összes billentyűparancsot az alapértelmezett értékre?"
+
+msgid "Reset all shortcuts to their default values?"
+msgstr "Visszaállítja az összes billentyűparancsot az alapértelmezett értékre?"
+
+#: src/main.rs:12062
+msgid "Resolving catch-up link..."
+msgstr "Archív műsor URL-címének meghatározása…"
+
+#: src/main.rs:6274
+msgid "Resolving scheduled recording stream..."
+msgstr "Az ütemezett felvételhez tartozó adás URL-címének meghatározása…"
+
+#: src/main.rs:30589 src/main.rs:30611 src/main.rs:30657 src/main.rs:30679
+msgid "Resolving the download link..."
+msgstr "A letöltési URL-cím meghatározása…"
+
+#: src/main.rs:5945
+msgid "Resolving the stream link for the scheduled recording of {name}."
+msgstr "Az ütemezett felvételhez tartozó adás URL-címének meghatározása: {name}."
+
+#: src/main.rs:12500
+msgid "Resume playback from {}:{:02}:{:02}?"
+msgstr "Folytatja a lejátszást a következő pozíciótól: {}:{:02}:{:02}?"
+
+#: src/main.rs:14327
+msgid "Return to &Live"
+msgstr "Visszatérés az &élő adáshoz"
+
+#: src/main.rs:14334
+msgid "Save Recent &Broadcast..."
+msgstr "Az elmúlt &percek mentése…"
+
+#: src/main.rs:11141
+msgid "Save a Recovery Copy of Your Current Settings First"
+msgstr "Először készítsen helyreállítási másolatot a jelenlegi beállításokról"
+
+#: src/main.rs:11023
+msgid "Saving encrypted backup…"
+msgstr "Titkosított biztonsági mentés készítése…"
+
+#: src/main.rs:12241
+msgid "Sched&uled Recordings..."
+msgstr "Ü&temezett felvételek…"
+
+#: src/main.rs:8811
+msgid "Schedule &Padding..."
+msgstr "Ütemezési &ráhagyás…"
+
+#: src/main.rs:12160
+msgid "Schedule Recordin&g"
+msgstr "Felvétel ü&temezése"
+
+#: src/main.rs:8788
+msgid "Schedule by &Time..."
+msgstr "Felvétel ütemezése időpont &alapján…"
+
+#: src/main.rs:3007
+msgid "Schedule padding: {pre} minutes before, {post} minutes after."
+msgstr "Ütemezési ráhagyás: {pre} perc a kezdés előtt, {post} perc a befejezés után."
+
+#: src/main.rs:3098
+msgid "Scheduled recording failed: the stream link could not be resolved."
+msgstr "Az ütemezett felvétel meghiúsult: nem sikerült meghatározni az adás URL-címét."
+
+#: src/main.rs:6251
+msgid "Scheduled recording has no provider account."
+msgstr "Az ütemezett felvételhez nincs szolgáltatói fiók."
+
+#: src/main.rs:7038
+msgid "Search cleared. Showing {group}."
+msgstr "Keresőkifejezés törölve. Megjelenített csoport: {group}."
+
+#: src/main.rs:2626
+msgid "Searching channels..."
+msgstr "Csatornák keresése…"
+
+#: src/main.rs:29521
+msgid "Searching..."
+msgstr "Keresés…"
+
+msgid "Security Error"
+msgstr "Biztonsági hiba"
+
+msgid "Security verification failed. The update might have been tampered with: %s"
+msgstr "A biztonsági ellenőrzés sikertelen. Előfordulhat, hogy a frissítést illetéktelenül módosították: %s"
+
+#: src/main.rs:16980
+msgid "Seeking is not available with the MPV engine yet."
+msgstr "Az MPV lejátszómotorral még nem lehet előre vagy hátra ugrani."
+
+#: src/main.rs:3762
+msgid "Select a programme to play or schedule."
+msgstr "Jelöljön ki egy műsort a lejátszáshoz vagy a felvétel ütemezéséhez."
+
+#: src/main.rs:21671
+msgid "Server URL"
+msgstr "Kiszolgáló URL-címe"
+
+#: src/main.rs:8833
+msgid "Set &Download Folder..."
+msgstr "Letöltési mappa &beállítása…"
+
+#: src/main.rs:12158
+msgid "Set &Reminder"
+msgstr "Értesítés &beállítása"
+
+#: src/main.rs:27813
+msgid "Set &Reminder..."
+msgstr "Értesítés &kérése műsorkezdés előtt…"
+
+msgid "Set Shortcut for {}"
+msgstr "Billentyűparancs beállítása ehhez: {}"
+
+msgid "Shortcut Conflict"
+msgstr "Ütköző billentyűparancs"
+
+msgid "Shortcut Not Allowed"
+msgstr "Nem engedélyezett billentyűparancs"
+
+#: src/main.rs:32333
+msgid "Shortcut for {label} (blank restores the default):"
+msgstr "Billentyűkombináció a következő parancshoz: {label}. Az alapértelmezés visszaállításához hagyja üresen:"
+
+#: src/main.rs:32353
+msgid "Shortcut for {label} updated."
+msgstr "Billentyűkombináció módosítva; parancs: {label}."
+
+#: src/main.rs:8515
+msgid "Show &Built-in Player"
+msgstr "&Beépített lejátszó megjelenítése"
+
+#: src/main.rs:8665
+msgid "Show &Downloads"
+msgstr "Letöltések &megjelenítése"
+
+#: src/main.rs:9530
+msgid "Show Player on &Enter"
+msgstr "Lejátszó megjelenítése az Enter &lenyomására"
+
+#: src/main.rs:9541
+msgid "Show Stream &URL"
+msgstr "Az adás &URL-címének megjelenítése"
+
+msgid "Show or hide the window"
+msgstr "Az ablak megjelenítése vagy elrejtése"
+
+#: src/main.rs:32569
+msgid "Shut Down &Now"
+msgstr "Leállítás &most"
+
+#: src/main.rs:8841
+msgid "Shut Down the Computer &When Recordings Finish"
+msgstr "A számítógép leállítása a felvételek befejezése &után"
+
+#: src/main.rs:10042
+msgid "Shutdown after recordings is off."
+msgstr "A felvételek utáni automatikus leállítás kikapcsolva."
+
+#: src/main.rs:32502
+msgid "Shutdown failed: {error}"
+msgstr "Nem sikerült leállítani a számítógépet: {error}"
+
+msgid "Signature verification failed"
+msgstr "Az aláírás ellenőrzése sikertelen"
+
+#: src/main.rs:14309
+msgid "Sleep &Timer..."
+msgstr "&Elalvásidőzítő…"
+
+#: src/main.rs:15176
+msgid "Sleep timer cancelled."
+msgstr "Elalvásidőzítő kikapcsolva."
+
+#: src/main.rs:15213
+msgid "Sleep timer set: playback stops in {minutes} minutes."
+msgstr "Elalvásidőzítő beállítva: a lejátszás {minutes} perc múlva leáll."
+
+#: src/main.rs:14476
+msgid "Spea&k Subtitles"
+msgstr "Feliratok &felolvasása"
+
+#: src/main.rs:8723
+msgid "Start &Recording"
+msgstr "Rögzítés &indítása"
+
+#: src/main.rs:2990
+msgid ""
+"Start scheduled recordings early or keep recording after the programme ends. Manual recordings are not changed.\n"
+"\n"
+"Minutes before programme:"
+msgstr ""
+"A műsorújság alapján ütemezett felvételek korábban indulhatnak, illetve az adás vége után is folytatódhatnak. Ez nem érinti a kézi indítású vagy egyénileg megadott időpontra ütemezett rögzítéseket.\n"
+"\n"
+"Ráhagyás a műsor előtt (perc):"
+
+#: src/main.rs:5571
+msgid "Starting recording of {name}..."
+msgstr "Felvétel indítása: {name}…"
+
+#: src/main.rs:8730
+msgid "Sto&p Recording"
+msgstr "Rögzítés &leállítása"
+
+#: src/main.rs:8731
+msgid "Stop &All Recordings"
+msgstr "Ö&sszes rögzítés leállítása"
+
+#: src/main.rs:15157
+msgid "Stop built-in playback after 1-1440 minutes; enter 0 to cancel the timer."
+msgstr "A beépített lejátszás leállítása 1–1440 perc múlva; az időzítő kikapcsolásához adjon meg 0-t."
+
+#: src/main.rs:7849
+msgid "Stopped casting to {name}."
+msgstr "Az átküldés leállt ezen az eszközön: {name}."
+
+#: src/main.rs:5527
+msgid "Stopping recording of {name}."
+msgstr "Felvétel leállítása: {name}."
+
+#: src/main.rs:9942 src/main.rs:9952
+msgid "Stopping recording."
+msgstr "Rögzítés leállítása."
+
+#: src/main.rs:7660 src/main.rs:7669
+msgid "Stopping the cast..."
+msgstr "Átküldés leállítása…"
+
+#: src/main.rs:8128 src/main.rs:9959 src/main.rs:9976
+msgid "Stopping {count} recordings."
+msgstr "{count} felvétel leállítása."
+
+#: src/main.rs:14456
+msgid "Sub&titles"
+msgstr "&Feliratok"
+
+#: src/main.rs:9625
+msgid "Subtitle &Speech"
+msgstr "Felirat&felolvasás"
+
+#: src/main.rs:14552
+msgid "Subtitle &Timing..."
+msgstr "Felirat &időzítése…"
+
+#: src/main.rs:9211
+msgid "Subtitle capabilities shown."
+msgstr "A feliratkezelési lehetőségek megjelenítve."
+
+#: src/main.rs:14695 src/main.rs:18463
+msgid "Subtitle speech off."
+msgstr "Feliratfelolvasás kikapcsolva."
+
+#: src/main.rs:14693 src/main.rs:18461
+msgid "Subtitle speech on."
+msgstr "Feliratfelolvasás bekapcsolva."
+
+#: src/main.rs:9206
+msgid ""
+"Subtitle support in this build:\n"
+"\n"
+"- The built-in player shows sidecar subtitle files (SRT, WebVTT, ASS/SSA) loaded with Load Subtitles.\n"
+"- Speak subtitles reads each cue aloud when it appears, either through your screen reader or through the application voice. On Windows the application voice uses SAPI; if its output device disappears, speech pauses until the device returns, or falls back to the system default, per the device policy.\n"
+"- Read current subtitle and Read previous subtitle speak on demand from the Options > Subtitle Speech menu.\n"
+"- External players handle subtitles themselves; their support varies by player."
+msgstr ""
+"Feliratkezelés ebben a kiadásban:\n"
+"\n"
+"- A beépített lejátszó a Felirat betöltése paranccsal megnyitott külső feliratfájlokat (SRT, WebVTT, ASS/SSA) jeleníti meg.\n"
+"- A Feliratok felolvasása funkció bekapcsolása után minden feliratrészlet a megjelenésekor elhangzik, a képernyőolvasó vagy az alkalmazás beszédhangja segítségével. Windows rendszeren ez utóbbi a SAPI-felületet használja. Ha a kiválasztott hangkimenet elérhetetlenné válik, a beállítástól függően a felolvasás vagy az eszköz újbóli használhatóságáig szünetel, vagy a rendszer alapértelmezett kimenetén folytatódik.\n"
+"- Az aktuális és az előző felirat igény szerint felolvasható a Beállítások > Feliratfelolvasás menü megfelelő parancsával.\n"
+"- A külső lejátszók önállóan kezelik a feliratokat; a támogatott funkciók köre eltérhet."
+
+#: src/main.rs:14917
+msgid "Subtitle tracks are not available with the basic player."
+msgstr "Az egyszerű lejátszóban nem választhatók ki a feliratsávok."
+
+#: src/main.rs:19290
+msgid "Subtitles (*.srt;*.vtt;*.ass;*.ssa)|*.srt;*.vtt;*.ass;*.ssa|All files (*.*)|*.*"
+msgstr "Feliratfájlok (*.srt;*.vtt;*.ass;*.ssa)|*.srt;*.vtt;*.ass;*.ssa|Minden fájl (*.*)|*.*"
+
+#: src/main.rs:31529
+msgid "That download has already finished."
+msgstr "Ez a letöltés már befejeződött."
+
+#: src/main.rs:27856
+msgid "That programme has already started."
+msgstr "A műsor már elkezdődött."
+
+#: src/main.rs:28013
+msgid "That recording is no longer waiting."
+msgstr "Ez a felvétel már nem várakozik."
+
+#: src/main.rs:30220
+msgid "That recording is not waiting on a conflict."
+msgstr "Ez a felvétel nem ütközés miatt várakozik."
+
+#: src/main.rs:27872
+msgid "That reminder can no longer be edited."
+msgstr "Ez az értesítés már nem szerkeszthető."
+
+#: src/main.rs:3333
+msgid ""
+"The EPG import did not finish. The programme guide may be incomplete or unchanged.\n"
+"\n"
+"Check that the EPG sources in File > EPG Manager are reachable, then try again."
+msgstr ""
+"A műsorújság importálása nem fejeződött be. Az adatok hiányosak lehetnek, vagy nem frissültek.\n"
+"\n"
+"Ellenőrizze, hogy a Fájl > Műsorújság kezelése menüpontban megadott források elérhetők-e, majd próbálja újra."
+
+#: src/main.rs:13533
+msgid "The MPV engine worker is not running."
+msgstr "Az MPV lejátszómotor háttérszála nem fut."
+
+msgid "The application did not quit within 60 seconds. The current app was kept."
+msgstr "Az alkalmazás 60 másodpercen belül nem zárult be. A jelenlegi verzió változatlanul megmaradt."
+
+#: src/main.rs:8102 src/main.rs:9828
+msgid "The built-in player opens when you play a channel."
+msgstr "A beépített lejátszó egy csatorna adásának indításakor nyílik meg."
+
+#: src/main.rs:10040
+msgid "The computer will shut down when recordings finish."
+msgstr "A számítógép a felvételek befejezése után leáll."
+
+msgid "The disk image must contain exactly one matching application."
+msgstr "A lemezképnek pontosan egy példányt kell tartalmaznia a frissítendő alkalmazásból."
+
+#: src/main.rs:13189
+msgid "The full player could not play this stream ({error}); basic player in use."
+msgstr "A teljes értékű lejátszóval nem sikerült elindítani az adást ({error}); a program az egyszerű változatot használja."
+
+#: src/main.rs:11534
+msgid "The guide has not been opened yet."
+msgstr "A felhasználói útmutató még nincs megnyitva."
+
+msgid "The installation changed while waiting. The current app was kept."
+msgstr "A telepítés a várakozás közben megváltozott. A frissítő érintetlenül hagyta a jelenlegi alkalmazást."
+
+#: src/main.rs:15932
+msgid "The local live buffer could not start."
+msgstr "Nem sikerült elindítani az élő adás helyi tárolását."
+
+#: src/main.rs:3090
+msgid "The portal did not answer; the scheduled recording will retry."
+msgstr "A portál nem válaszolt. A program újra megkísérli elindítani az ütemezett felvételt."
+
+#: src/main.rs:3106
+msgid "The recording window closed before the stream link was ready."
+msgstr "Az ütemezett felvétel időszaka véget ért, mielőtt sikerült volna meghatározni az adás URL-címét."
+
+#: src/main.rs:28008
+msgid "The recording window has closed; nothing was recorded."
+msgstr "Az ütemezett időszak véget ért anélkül, hogy felvétel készült volna."
+
+#: src/main.rs:16399 src/main.rs:16404 src/main.rs:16410 src/main.rs:16416
+msgid "The selected buffer segment is no longer available.: {e}"
+msgstr "A kijelölt, helyben tárolt adásrészlet már nem érhető el: {e}"
+
+#: src/main.rs:21190
+msgid "The selected entry has no URL to copy."
+msgstr "A kijelölt elemhez nem tartozik másolható URL-cím."
+
+msgid "The update contains a different application."
+msgstr "A frissítés másik alkalmazást tartalmaz."
+
+msgid "The update has been downloaded and its disk image opened. Quit %s and drag the new version into Applications to finish installing."
+msgstr ""
+"A frissítés letöltése befejeződött, és megnyílt a hozzá tartozó lemezkép. Zárja be az alkalmazást (%s), majd a telepítés befejezéséhez húzza az új verziót az Alkalmazások mappába."
+
+msgid "The update helper did not start. See the log:"
+msgstr "A frissítési segédprogram nem indult el. Lásd a naplót:"
+
+msgid "The update must be signed by the application's developer team"
+msgstr "A frissítéshez az alkalmazás fejlesztőcsapatának aláírása szükséges."
+
+msgid "The update server returned HTTP error %s."
+msgstr "A frissítési kiszolgáló HTTP-hibát jelzett: %s."
+
+#: src/main.rs:13340
+msgid "The video surface has no X11 window to embed into."
+msgstr "A videó beágyazásához nincs elérhető X11-ablak."
+
+#: src/main.rs:12051 src/main.rs:12353 src/main.rs:30576 src/main.rs:30596 src/main.rs:30644 src/main.rs:30664
+msgid "This Stalker channel has no provider account configured."
+msgstr "Ehhez a Stalker-csatornához nincs beállítva szolgáltatói fiók."
+
+#: src/main.rs:5953
+msgid "This channel has no stream link to record."
+msgstr "Ehhez a csatornához nem tartozik felvehető adásra mutató hivatkozás."
+
+#: src/main.rs:5534
+msgid "This channel's stream link must be resolved before recording."
+msgstr "Felvétel előtt meg kell határozni a csatorna adásának URL-címét."
+
+msgid "Tip: click in the key field and press the key combination you want."
+msgstr "Tipp: helyezze a fókuszt a billentyűmezőbe, majd nyomja meg a kívánt billentyűkombinációt."
+
+#: src/main.rs:14522
+msgid "Toggle &Full Screen"
+msgstr "&Teljes képernyős nézet be- és kikapcsolása"
+
+#: src/main.rs:14818 src/main.rs:14821 src/main.rs:14861 src/main.rs:14904
+msgid "Track {spu}"
+msgstr "{spu}. sáv"
+
+#: src/main.rs:5299
+msgid "Track {}"
+msgstr "{}. sáv"
+
+#: src/main.rs:11573
+msgid "Type something to find first."
+msgstr "Először adja meg a keresendő szöveget."
+
+#: src/main.rs:33005 src/main.rs:33420
+msgid "Unnamed channel"
+msgstr "Névtelen csatorna"
+
+#: src/main.rs:4232
+msgid "Untitled Program"
+msgstr "Cím nélküli műsor"
+
+#: src/main.rs:10724
+msgid "Untitled channel"
+msgstr "Névtelen csatorna"
+
+msgid "Update Ready"
+msgstr "A frissítés telepítésre kész"
+
+#: src/main.rs:11430
+msgid "Update check postponed while recordings or downloads are in progress."
+msgstr "A frissítés ellenőrzése a folyamatban lévő felvételek vagy letöltések miatt későbbre halasztva."
+
+msgid ""
+"Update downloaded to: %s\n"
+"Please install it manually."
+msgstr ""
+"A frissítés letöltési helye: %s\n"
+"Telepítse kézzel."
+
+msgid "Update is available but no matching download asset or signature was found."
+msgstr "Frissítés érhető el, de nem található a megfelelő letöltési fájl vagy aláírás."
+
+msgid "Update to %s"
+msgstr "Frissítés erre a verzióra: %s"
+
+#: src/main.rs:9638
+msgid "User &Guide\tF1"
+msgstr "Felhasználói &útmutató\tF1"
+
+#: src/main.rs:11619
+msgid "User Guide ({language}). {count} sections. Choose a section, or use Find."
+msgstr "Felhasználói útmutató ({language}). Fejezetek száma: {count}. Válasszon egy fejezetet, vagy használja a keresést."
+
+#: src/main.rs:14224 src/main.rs:32157
+msgid "User Guide opened."
+msgstr "A felhasználói útmutató megnyitva."
+
+#: src/main.rs:21644
+msgid "Username (optional)"
+msgstr "Felhasználónév (nem kötelező)"
+
+#: src/main.rs:9590
+msgid "VLC (default)"
+msgstr "VLC (alapértelmezett)"
+
+#: src/main.rs:7323
+msgid "VOD catalogue loaded."
+msgstr "Az igény szerinti videók katalógusa betöltve."
+
+#: src/main.rs:7316
+msgid "VOD catalogue ready: {groups} groups, {items} items."
+msgstr "Az igény szerinti videók katalógusa betöltve: {groups} csoport, {items} elem."
+
+#: src/main.rs:32245
+msgid "Volume {value} percent."
+msgstr "Hangerő: {value} százalék."
+
+#: src/main.rs:8481 src/main.rs:14529
+msgid "What Is &Playing"
+msgstr "Aktuális műsorinformá&ciók"
+
+#: src/main.rs:9645
+msgid "What's &New"
+msgstr "Ú&jdonságok"
+
+#: src/main.rs:32456
+msgid "What's new in version {version}"
+msgstr "Újdonságok ebben a verzióban: {version}"
+
+#: src/main.rs:8474
+msgid "What's on &Now"
+msgstr "Most &adásban"
+
+#: src/main.rs:10578 src/main.rs:22106
+msgid "XMLTV (*.xml;*.xml.gz)|*.xml;*.xml.gz|All files (*.*)|*.*"
+msgstr "XMLTV-fájlok (*.xml;*.xml.gz)|*.xml;*.xml.gz|Minden fájl (*.*)|*.*"
+
+#: src/main.rs:13755
+msgid "libVLC is not available ({error}); basic player in use, many streams will not play."
+msgstr "A libVLC nem érhető el ({error}); az alkalmazás az egyszerű lejátszót használja, amellyel számos adatfolyam nem játszható le."
+
+#: src/main.rs:13038
+msgid "libVLC start was interrupted."
+msgstr "A libVLC indítása megszakadt."
+
+msgid "macOS could not launch the update. The previous version is preserved at:"
+msgstr "A macOS nem tudta elindítani a frissítést. Az előző verzió ezen a helyen maradt meg:"
+
+#: src/main.rs:3650 src/main.rs:30452
+msgid "{count} catch-up programmes."
+msgstr "Archív műsorok száma: {count}."
+
+#: src/main.rs:32311
+msgid "{count} commands. Edit changes a binding; menus pick up changes on restart."
+msgstr "Parancsok száma: {count}. A Szerkesztés paranccsal módosíthatja a hozzárendelést; a menük az alkalmazás újraindítása után frissülnek."
+
+#: src/main.rs:31448 src/main.rs:31486
+msgid "{count} downloads."
+msgstr "Letöltések száma: {count}."
+
+#: src/main.rs:7341
+msgid "{count} episodes loaded."
+msgstr "Betöltött epizódok száma: {count}."
+
+#: src/main.rs:23163 src/main.rs:25424
+msgid "{count} programmes to resume."
+msgstr "Folytatásra váró műsorok száma: {count}."
+
+#: src/main.rs:3139
+msgid "{count} provider channels loaded."
+msgstr "A szolgáltatótól betöltött csatornák száma: {count}."
+
+#: src/main.rs:8913
+msgid "{count} recent subtitles."
+msgstr "A legutóbbi feliratok száma: {count}."
+
+#: src/main.rs:25746
+msgid "{count} recently watched channels."
+msgstr "A legutóbb lejátszott csatornák száma: {count}."
+
+#: src/main.rs:27802
+msgid "{count} reminders."
+msgstr "Értesítések száma: {count}."
+
+#: src/main.rs:7386
+msgid "{count} results for {query}."
+msgstr "Találatok száma: {count}. Keresőkifejezés: „{query}”."
+
+#: src/main.rs:28135
+msgid "{count} scheduled recordings."
+msgstr "Ütemezett felvételek száma: {count}."
+
+#: src/main.rs:13489
+msgid "{message} Choose VLC under Options, Built-in Playback Engine, to use the standard player."
+msgstr "{message} Az alapértelmezett motor használatához válassza a VLC-t a Beállítások > Beépített lejátszómotor menüben."
+
+#: src/main.rs:7456
+msgid "{name} (connected)"
+msgstr "{name} (csatlakozva)"
+
+#: src/main.rs:27949
+msgid ""
+"{name} is waiting to record. {}\n"
+"\n"
+"Playback continues unless you stop it. If you keep watching, the recording starts on its own when a connection becomes free, until its scheduled end."
+msgstr ""
+"Várakozó felvétel: {name}. {}\n"
+"\n"
+"A lejátszás folytatódik, amíg le nem állítja. Ha folytatja a lejátszást, és még az ütemezett befejezés előtt felszabadul egy kapcsolat, a felvétel automatikusan elindul, és a kijelölt időszak végéig tart."
+
+#: src/main.rs:2444
+msgid "{source} could not be loaded; showing its previous channels."
+msgstr "Nem sikerült betölteni a következő forrást: {source}. Az ehhez a forráshoz korábban betöltött csatornák jelennek meg."
+
+#: src/main.rs:28243
+msgid ""
+"{title}\n"
+"{channel}\n"
+"Account: {account}\n"
+"Start (local time, YYYY-MM-DD HH:MM): {start}\n"
+"End (local time, YYYY-MM-DD HH:MM): {end}\n"
+"Minutes before programme: {pre}\n"
+"Minutes after programme: {post}"
+msgstr ""
+"{title}\n"
+"{channel}\n"
+"Fiók: {account}\n"
+"Kezdés (helyi idő, ÉÉÉÉ-HH-NN ÓÓ:PP): {start}\n"
+"Befejezés (helyi idő, ÉÉÉÉ-HH-NN ÓÓ:PP): {end}\n"
+"Ráhagyás a műsor előtt (perc): {pre}\n"
+"Ráhagyás a műsor után (perc): {post}"
+
+#: src/main.rs:4086
+msgid ""
+"{title}\n"
+"{}\n"
+"Starts: {starts}"
+msgstr ""
+"{title}\n"
+"{}\n"
+"Kezdés: {starts}"
+
+#: src/main.rs:32301
+msgid "{where_} — {label} — (not assigned)"
+msgstr "{where_} – {label} – (nincs hozzárendelve)"
+
+msgid "{} (not on this keyboard layout)"
+msgstr "{} (nem érhető el ezen a billentyűzetkiosztáson)"
+
+#: src/main.rs:32029
+msgid "{} downloaded"
+msgstr "Letöltve: {}"
+
+#: src/main.rs:27784
+msgid "{} {} — {} — {} — {} min before"
+msgstr "{} {} – {} – {} – {} perccel a kezdés előtt"
+
+#: src/main.rs:18244
+msgid "{} — Live"
+msgstr "{} – élő adás"
+
+#: src/main.rs:13744 src/main.rs:17723 src/main.rs:17931 src/main.rs:18090
+msgid "{} — Player"
+msgstr "{} – Lejátszó"
+
+#: src/main.rs:23496
+msgid "{} — {} of {} watched — last watched {} — {}"
+msgstr "{} – Megtekintve: {} / {} – Utolsó megtekintés: {} – {}"
+
+#: src/main.rs:32027
+msgid "{}% of {}"
+msgstr "{}%, összesen {}"
+
+msgid "1 channel"
+msgid_plural "{n} channels"
+msgstr[0] "1 csatorna"
+msgstr[1] "{n} csatorna"
+
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d óra"
+msgstr[1] "%d óra"
+
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d perc"
+msgstr[1] "%d perc"
+
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] "%d másodperc"
+msgstr[1] "%d másodperc"
