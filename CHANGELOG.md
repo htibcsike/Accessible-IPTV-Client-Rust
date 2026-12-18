@@ -5,6 +5,10 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.69
+
+- Hungarian interface translation is updated and completed (Tibor Hermann's PR #218), and two localization bugs he reported are fixed. Menu items with a customized keyboard shortcut now show their translated label instead of falling back to English, because the label is translated before the shortcut is appended. Status messages that name a value (a source that could not be loaded, the basic-player fallback notice, download finished, failed or ended early, and the account check) now follow the interface language too, because their templates are translated before the value is filled in.
+
 ## 0.4.68
 
 - Hungarian What's New text is complete: three older responsiveness bullets that every other shipped language already had are now translated into Hungarian as well, so What's New no longer falls back to English for those entries when the interface language is Hungarian. Nothing else changes from 0.4.67.
