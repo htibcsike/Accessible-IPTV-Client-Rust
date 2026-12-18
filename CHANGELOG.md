@@ -5,6 +5,10 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.67
+
+- The experimental MPV built-in engine now works on Linux and Mac as well as Windows. On Linux with an X11 session the picture appears embedded in the player window, in the same place VLC's video appears; on Wayland and on Mac the picture is drawn into the player window's video area through MPV's render interface. MPV still needs a libmpv library provided by your system: on Mac, installing mpv with Homebrew provides one, and on Linux your distribution's libmpv package (for example libmpv2 on Debian and Ubuntu) provides one; the app does not bundle one. If MPV is chosen but no usable libmpv is present, playback still stops with a clear message instead of silently switching engines, and choosing VLC is unchanged. Audio track selection and seeking under MPV are still not there yet. The design is Tibor Hermann's spec 0008, proposed in issue #126; verified live on Mac with libmpv 0.42 and on Linux with the distribution libmpv.
+
 ## 0.4.66
 
 - The experimental MPV built-in engine now shows video. On Windows, when a channel plays through MPV, the picture appears embedded in the player window, in the same place VLC's video appears; in the first MPV release (0.4.65) MPV played sound only. MPV still needs a libmpv library provided by your system (an MPV for Windows install provides one, and a libmpv-2.dll beside the program works too); the app does not bundle one. If MPV is chosen but no usable libmpv is present, playback still stops with a clear message instead of silently switching engines, and choosing VLC is unchanged. Audio track selection and seeking under MPV are still not there yet. The design is Tibor Hermann's spec 0008, proposed in issue #126; this release adds the embedded-video step of that spec, verified live on Windows with libmpv 0.42.
