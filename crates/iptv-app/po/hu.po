@@ -5447,18 +5447,24 @@ msgid ""
 "Now-playing refresh answers to the gate and shares guide indexes (#109) "
 "(#115)"
 msgstr ""
+"Az éppen lejátszott tartalom frissítése a gate-hez igazodik, és megosztja "
+"a műsorújság indexeit (#109) (#115)."
 
 #: CHANGELOG.md:20
 msgid ""
 "Playlist publication yields to interaction through the gate's playlist lane "
 "(#107) (#112)"
 msgstr ""
+"A lejátszási lista közzététele a gate lejátszásilista-sávján keresztül "
+"elsőbbséget ad a felhasználói műveleteknek (#107) (#112)."
 
 #: CHANGELOG.md:14
 msgid ""
 "Search scans answer to the gate ticket; result batches yield to interaction "
 "(#108) (#114)"
 msgstr ""
+"A keresési vizsgálatok a gate-jegyhez igazodnak; az eredménykötegek "
+"elsőbbséget adnak a felhasználói műveleteknek (#108) (#114)."
 
 msgid "Report an &issue on GitHub..."
 msgstr "&Probléma bejelentése a GitHubon..."

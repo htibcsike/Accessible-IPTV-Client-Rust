@@ -33545,6 +33545,16 @@ mod tests {
             ),
             "Die Aktualisierung der aktuellen Wiedergabe folgt dem Gate und teilt sich die Guide-Indizes (#109) (#115)"
         );
+        // Hungarian carried this bullet untranslated in its
+        // release-notes entries while every other language had
+        // it; pin the Hungarian text so the gap cannot return.
+        i18n.set_language("hu");
+        assert_eq!(
+            i18n.notes_gettext(
+                "Now-playing refresh answers to the gate and shares guide indexes (#109) (#115)"
+            ),
+            "Az éppen lejátszott tartalom frissítése a gate-hez igazodik, és megosztja a műsorújság indexeit (#109) (#115)."
+        );
         i18n.set_language("en");
         assert_eq!(i18n.gettext("Cancel"), "Cancel");
     }
