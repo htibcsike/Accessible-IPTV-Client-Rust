@@ -298,6 +298,10 @@ In Playback, **Save Subtitle Transcript** exports the loaded text track with tim
 
 In the player window, open Playback > Audio Output Device to choose where the built-in player sends its sound, for example to keep TV sound away from your screen reader. The list starts with System default, followed by the output devices libVLC reports. Your choice is remembered and applied every time playback starts; System default leaves the choice to the operating system. The list comes from libVLC, so it is available when the libVLC engine is in use.
 
+### Equalizer {#equalizer}
+
+In the player window, open Playback > Equalizer to shape the built-in player's sound. Tab through the controls: an Enable equalizer switch, a Preset choice (Flat, Bass boost, Treble boost, Vocal clarity, Classical, Rock, Pop, Dance, Soft and Headphones), a Preamp slider, and ten band sliders from 60 Hz to 16 kHz. Arrow keys adjust the focused slider by one decibel, from -20 to +20, and each slider announces its band and value. Changes preview live while you listen; choosing a preset switches the equalizer on, and moving a slider turns the preset into Custom. Reset returns every slider to zero. OK saves your settings; Cancel, or Escape, restores the settings the dialog opened with. The equalizer works with both built-in engines, VLC and MPV, and your settings are remembered between sessions. If the basic player is in use because libVLC is unavailable, the dialog says so: the settings are saved and apply when VLC or MPV plays.
+
 ### Controlling the player from the main window {#player-from-main-window}
 
 The Player menu in the main window works on the built-in player without switching to it:

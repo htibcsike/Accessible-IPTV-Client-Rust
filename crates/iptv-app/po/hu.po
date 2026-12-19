@@ -8049,3 +8049,86 @@ msgstr "Írja be ismét a helyreállítási másolat új jelszavát:"
 
 msgid "Before importing, a verified encrypted recovery copy of your current settings will be saved where you choose. You will create a new password for that recovery copy, then choose the backup to import. Cancelling leaves your settings unchanged."
 msgstr "Importálás előtt a program az Ön által kiválasztott helyre menti a jelenlegi beállítások titkosított helyreállítási másolatát, és ellenőrzi a fájlt. A másolathoz új jelszót kell megadnia, majd kiválaszthatja az importálni kívánt biztonsági mentést. Ha megszakítja a műveletet, a beállításai változatlanok maradnak."
+msgid "E&qualizer..."
+msgstr "Hang&színszabályzó..."
+
+msgid "Equalizer"
+msgstr "Hangszínszabályzó"
+
+msgid "Enable equalizer"
+msgstr "Hangszínszabályzó engedélyezése"
+
+msgid "Preset"
+msgstr "Előbeállítás"
+
+msgid "Flat"
+msgstr "Sík"
+
+msgid "Bass boost"
+msgstr "Mélyhangkiemelés"
+
+msgid "Treble boost"
+msgstr "Magashangkiemelés"
+
+msgid "Vocal clarity"
+msgstr "Beszédérthetőség"
+
+msgid "Classical"
+msgstr "Klasszikus"
+
+msgid "Rock"
+msgstr "Rock"
+
+msgid "Pop"
+msgstr "Pop"
+
+msgid "Dance"
+msgstr "Dance"
+
+msgid "Soft"
+msgstr "Lágy"
+
+msgid "Headphones"
+msgstr "Fejhallgató"
+
+msgid "Preamp"
+msgstr "Előerősítés"
+
+msgid "{band} band"
+msgstr "{band} sáv"
+
+msgid "{name}, {gain} decibels"
+msgstr "{name}, {gain} decibel"
+
+msgid "Arrow keys adjust the focused slider by one decibel. Changes preview while you listen."
+msgstr "A nyílbillentyűk egy decibellel állítják a fókuszban lévő csúszkát. A módosítások azonnal hallhatók."
+
+msgid "Equalizer status"
+msgstr "Hangszínszabályzó állapota"
+
+msgid "&Reset"
+msgstr "&Visszaállítás"
+
+msgid "Reset"
+msgstr "Visszaállítás"
+
+msgid "Equalizer on. Preset: {preset}. Preamp {preamp} decibels."
+msgstr "Hangszínszabályzó bekapcsolva. Előbeállítás: {preset}. Előerősítés: {preamp} decibel."
+
+msgid "Equalizer off."
+msgstr "Hangszínszabályzó kikapcsolva."
+
+msgid "It will apply when MPV playback starts."
+msgstr "Az MPV-lejátszás indításakor érvényesül."
+
+msgid "The basic player cannot apply it; it will apply with VLC or MPV."
+msgstr "Az egyszerű lejátszó nem tudja alkalmazni; VLC- vagy MPV-lejátszáskor érvényesül."
+
+msgid "This libVLC does not support an equalizer; the settings are saved but will not sound."
+msgstr "Ez a libVLC nem támogatja a hangszínszabályzót; a beállítások mentődnek, de nem lesz hallható hatásuk."
+
+msgid "The player refused the equalizer settings; they are saved but not applied."
+msgstr "A lejátszó elutasította a hangszínszabályzó beállításait; mentődnek, de nem érvényesülnek."
+
+msgid "MPV could not apply the equalizer settings; playback continues without them."
+msgstr "Az MPV nem tudta alkalmazni a hangszínszabályzó beállításait; a lejátszás nélkülük folytatódik."

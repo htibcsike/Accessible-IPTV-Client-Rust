@@ -346,6 +346,10 @@ Helyi felvétel lejátszásakor a **Lejátszás** menü **Felirat mentése szöv
 
 A VLC-motort használó beépített lejátszóban a Lejátszás > Hangkimeneti eszköz (D) paranccsal megadhatja, melyik hangszórón vagy fejhallgatón szóljon a műsorhang. Így például a műsor és a képernyőolvasó hangját eltérő kimenetre irányíthatja. A lista első eleme „A rendszer alapértelmezett eszköze”, amelyet az operációs rendszer határoz meg; ezt a libVLC által elérhetőként jelzett kimeneti eszközök követik. A program megjegyzi a választását, és minden új lejátszás kezdetekor alkalmazza. Az MPV-motor használatakor a parancs nem érhető el.
 
+### Hangszínszabályzó {#equalizer}
+
+A lejátszó ablakában a Lejátszás > Hangszínszabályzó paranccsal alakíthatja a beépített lejátszó hangzását. A Tab billentyűvel lépkedhet a vezérlők között: a Hangszínszabályzó engedélyezése kapcsoló, az Előbeállítás választó (Sík, Mélyhangkiemelés, Magashangkiemelés, Beszédérthetőség, Klasszikus, Rock, Pop, Dance, Lágy és Fejhallgató), az Előerősítés csúszka és tíz sávcsúszka 60 Hz-től 16 kHz-ig. A nyílbillentyűk egy decibellel állítják a fókuszban lévő csúszkát, -20 és +20 között, és minden csúszka bemondja a sávját és az értékét. A módosítások azonnal hallhatók; előbeállítás választásakor a hangszínszabályzó bekapcsol, csúszka mozgatásakor az előbeállítás Egyéni lesz. A Visszaállítás minden csúszkát nullára állít. Az OK menti a beállításokat; a Mégse, illetve az Escape visszaállítja a párbeszédablak megnyitásakor érvényes beállításokat. A hangszínszabályzó mindkét beépített motorral, a VLC-vel és az MPV-vel is működik, és a beállításokat a program megőrzi. Ha a libVLC hiánya miatt az egyszerű lejátszó van használatban, a párbeszédablak ezt jelzi: a beállítások mentődnek, és VLC- vagy MPV-lejátszáskor érvényesülnek.
+
 ### A lejátszó vezérlése a főablakból {#player-from-main-window}
 
 A főablak Lejátszó menüjéből anélkül vezérelheti a beépített lejátszót, hogy annak ablakára kellene váltania:

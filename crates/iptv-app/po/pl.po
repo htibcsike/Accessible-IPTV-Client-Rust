@@ -5741,3 +5741,90 @@ msgstr ""
 
 msgid "Before importing, a verified encrypted recovery copy of your current settings will be saved where you choose. You will create a new password for that recovery copy, then choose the backup to import. Cancelling leaves your settings unchanged."
 msgstr ""
+
+msgid "E&qualizer..."
+msgstr ""
+
+msgid "Equalizer"
+msgstr ""
+
+msgid "Enable equalizer"
+msgstr ""
+
+msgid "Preset"
+msgstr ""
+
+msgid "Flat"
+msgstr ""
+
+msgid "Bass boost"
+msgstr ""
+
+msgid "Treble boost"
+msgstr ""
+
+msgid "Vocal clarity"
+msgstr ""
+
+msgid "Classical"
+msgstr ""
+
+msgid "Rock"
+msgstr ""
+
+msgid "Pop"
+msgstr ""
+
+msgid "Dance"
+msgstr ""
+
+msgid "Soft"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Preamp"
+msgstr ""
+
+msgid "{band} band"
+msgstr ""
+
+msgid "{name}, {gain} decibels"
+msgstr ""
+
+msgid "Arrow keys adjust the focused slider by one decibel. Changes preview while you listen."
+msgstr ""
+
+msgid "Equalizer status"
+msgstr ""
+
+msgid "&Reset"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid "Equalizer on. Preset: {preset}. Preamp {preamp} decibels."
+msgstr ""
+
+msgid "Equalizer off."
+msgstr ""
+
+msgid "It will apply when MPV playback starts."
+msgstr ""
+
+msgid "The basic player cannot apply it; it will apply with VLC or MPV."
+msgstr ""
+
+msgid "This libVLC does not support an equalizer; the settings are saved but will not sound."
+msgstr ""
+
+msgid "The player refused the equalizer settings; they are saved but not applied."
+msgstr ""
+
+msgid "MPV could not apply the equalizer settings; playback continues without them."
+msgstr ""
