@@ -139,13 +139,77 @@ accessibility tree.
   cargo test --locked --workspace: 714 passed / 0 failed /
   5 ignored (713 plus the plugins-layout test).
 
-## Windows live check (pending)
+## Windows live check (2026-12-19, DeskNasBox)
 
-Not yet run when this note was written. To append, following
-the v0.4.71 precedent (Brandon's config backed up before and
-restored byte-identical after): dialog tab order, slider
-names and values, preset selection, Cancel restore, under
-both engines.
+Release build from the v0.4.72 checkout (`cargo build
+--release -p iptv-app`; the build user's cargo config points
+at a missing sccache, so the wrapper was overridden for this
+build only), staged beside the shinchiro libmpv-2.dll and the
+bundled libVLC pair and plugins from the v0.4.71 dry-run
+package (no libmpv-2.dll anywhere on F:; the copy used was
+the one already in `C:\Temp\iptv0471`). The drive ran in the
+interactive console session with the profile environment
+redirected to the build user's scratch profile, so the real
+admin config was never touched (its hash was identical
+before and after); the scratch config was backed up before
+and restored after, SHA256
+`9C3EF098B7FAA7CE26CFC76DDADD7043A37C3F3C9E0160B3CF72D5D78F44043A`
+both times. The same 0136 test MKV streamed from the Mac
+over HTTP; the player was muted after each start. 71
+automated checks, 0 failures, across both engines.
+
+- Playback: VLC showed position `0:00 / 10:30` advancing
+  with three audio-track choices; MPV logged "MPV playback
+  confirmed: vo gpu-next, video 640x360" on every start.
+  No equalizer refusal was announced under either engine.
+- Dialog: a real mouse drive of Playback > Equalizer...
+  (menu item 27, id 5380) opened it, as did the menu
+  command in the scripted legs. Enable equalizer checkbox
+  (focused on open), Preset combo, Preamp and ten band
+  trackbars (range -20..+20), the status line, and Reset /
+  OK / Cancel all present. MSAA names carry band and value
+  exactly as designed: "Preamp, -2 decibels", "60 Hz band,
+  6 decibels" (role slider), updating live with the curve;
+  the combo reads name "Preset", value "Flat". (UIA Name is
+  empty for the trackbars; MSAA is the layer that carries
+  the spoken name here.)
+- Tab order: Enable, Preset, Preamp, the ten band sliders
+  in frequency order, Reset, OK, Cancel, then wrapping to
+  Enable; Shift-Tab from Enable wraps to Cancel. Unlike
+  macOS, every slider takes keyboard focus on Windows.
+- Arrows (the natural-keys fix, live): on the preamp slider
+  Up raised -2 to -1 and Down lowered it back; on the
+  60 Hz band Right raised 6 to 7, Left lowered it, and Up
+  raised it to 7. A native trackbar would have lowered the
+  gain for Up. Preset Down/Up on the closed combo and
+  type-ahead (B for Bass boost) both work.
+- Both engines, same sequence: Bass boost switched the
+  equalizer on with the exact curve (preamp -2, bands
+  6,5,4,2,0,0,0,0,0,0) and status "Equalizer on. Preset:
+  Bass boost. Preamp -2 decibels."; Reset zeroed every
+  slider (VLC leg); raising the 60 Hz band to 7 and
+  dropping the preamp to -3 turned the preset Custom; OK
+  persisted exactly `{"bands_db": [7.0, 5.0, 4.0, 2.0, 0.0,
+  0.0, 0.0, 0.0, 0.0, 0.0], "enabled": true, "preamp_db":
+  -3.0, "preset": "Custom"}` and the main status read
+  "Equalizer on. Preset: Custom. Preamp -3 decibels."
+- Cancel: previewing Rock, then Cancel (button, VLC leg)
+  or Escape (MPV leg), restored the Custom curve on
+  reopen; the persisted `equalizer` key was identical
+  before and after each cancel cycle (the only config
+  change in the cycle was the app adding an empty
+  `playback_bookmarks` key, unrelated to the dialog).
+- Restart and disable: after an app restart under each
+  engine the persisted Custom curve was back in the dialog
+  with playback confirmed and no refusal; disabling
+  persisted `enabled: false` with the curve kept, and a
+  reopen showed it disabled at the same gains.
+- Observed, not fixed: while the Preset combo has focus,
+  Alt+R and Alt+C go to the combo's type-ahead (Alt+R
+  previewed Rock) instead of the Reset/Cancel mnemonics.
+  Tabbing to the buttons and pressing Space works, as do
+  the mnemonics from other controls. Whether to drop or
+  move those mnemonics is a Brandon/Tibor call.
 
 ## Gates
 
