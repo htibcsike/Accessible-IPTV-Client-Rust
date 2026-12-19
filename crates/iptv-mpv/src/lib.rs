@@ -42,6 +42,8 @@ type InitializeFn = unsafe extern "C" fn(*mut c_void) -> c_int;
 type TerminateDestroyFn = unsafe extern "C" fn(*mut c_void);
 type SetStringFn = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int;
 type SetPropertyFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int, *mut c_void) -> c_int;
+type GetPropertyFn = unsafe extern "C" fn(*mut c_void, *const c_char, c_int, *mut c_void) -> c_int;
+type FreeNodeContentsFn = unsafe extern "C" fn(*mut MpvNode);
 type GetPropertyStringFn = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_char;
 type FreeFn = unsafe extern "C" fn(*mut c_void);
 type CommandFn = unsafe extern "C" fn(*mut c_void, *const *const c_char) -> c_int;
@@ -143,6 +145,8 @@ struct MpvNode {
 #[repr(C)]
 union NodeValue {
     text: *mut c_char,
+    flag: c_int,
+    int: i64,
     list: *mut MpvNodeList,
 }
 
@@ -163,8 +167,10 @@ const END_REASON_REDIRECT: c_int = 4;
 // Property formats (client.h).
 const FORMAT_FLAG: c_int = 3;
 const FORMAT_STRING: c_int = 1;
+const FORMAT_INT64: c_int = 4;
 const FORMAT_NODE: c_int = 6;
 const FORMAT_NODE_ARRAY: c_int = 7;
+const FORMAT_NODE_MAP: c_int = 8;
 
 /// Whether this build offers the MPV engine at all: every
 /// desktop platform the app ships (Windows, Linux, macOS).
@@ -430,6 +436,8 @@ struct Functions {
     set_option_string: SetStringFn,
     set_property_string: SetStringFn,
     set_property: SetPropertyFn,
+    get_property: GetPropertyFn,
+    free_node_contents: FreeNodeContentsFn,
     get_property_string: GetPropertyStringFn,
     free: FreeFn,
     command: CommandFn,
@@ -460,6 +468,8 @@ impl Functions {
             set_option_string: sym!(b"mpv_set_option_string", SetStringFn),
             set_property_string: sym!(b"mpv_set_property_string", SetStringFn),
             set_property: sym!(b"mpv_set_property", SetPropertyFn),
+            get_property: sym!(b"mpv_get_property", GetPropertyFn),
+            free_node_contents: sym!(b"mpv_free_node_contents", FreeNodeContentsFn),
             get_property_string: sym!(b"mpv_get_property_string", GetPropertyStringFn),
             free: sym!(b"mpv_free", FreeFn),
             command: sym!(b"mpv_command", CommandFn),
@@ -754,6 +764,167 @@ fn user_agent(headers: &StreamHeaders) -> &str {
     headers
         .get("User-Agent")
         .unwrap_or(DEFAULT_PLAYER_USER_AGENT)
+}
+
+/// One demuxer track kind from libmpv's `track-list`
+/// property (`audio`, `video` or `sub`); other kinds the
+/// demuxer may report (data, attachments) are not surfaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrackKind {
+    Audio,
+    Video,
+    Subtitle,
+}
+
+/// One track of the current file, copied out of libmpv's
+/// `track-list` node tree. The id is libmpv's track id, the
+/// same value the `sid`/`aid` selection properties take.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MpvTrack {
+    pub id: i64,
+    pub kind: TrackKind,
+    pub title: String,
+    pub lang: String,
+    pub selected: bool,
+    pub external: bool,
+}
+
+impl MpvTrack {
+    /// The display name: the track's title, else its
+    /// language tag, else empty (the caller numbers the
+    /// track, like the VLC engine's callers do).
+    #[must_use]
+    pub fn name(&self) -> String {
+        if self.title.is_empty() {
+            self.lang.clone()
+        } else {
+            self.title.clone()
+        }
+    }
+}
+
+/// Read a string field out of a node.
+fn node_text(node: &MpvNode) -> Option<String> {
+    if node.format != FORMAT_STRING {
+        return None;
+    }
+    let raw = unsafe { node.value.text };
+    if raw.is_null() {
+        return None;
+    }
+    Some(
+        unsafe { CStr::from_ptr(raw) }
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// Read an integer field out of a node.
+fn node_int(node: &MpvNode) -> Option<i64> {
+    if node.format != FORMAT_INT64 {
+        return None;
+    }
+    Some(unsafe { node.value.int })
+}
+
+/// Read a flag field out of a node.
+fn node_flag(node: &MpvNode) -> Option<bool> {
+    if node.format != FORMAT_FLAG {
+        return None;
+    }
+    Some(unsafe { node.value.flag } != 0)
+}
+
+/// One named field of a node map, or None when the node is
+/// not a map or has no such key.
+fn map_value<'a>(node: &'a MpvNode, key: &str) -> Option<&'a MpvNode> {
+    if node.format != FORMAT_NODE_MAP {
+        return None;
+    }
+    let list = unsafe { &*node.value.list };
+    if list.values.is_null() || list.keys.is_null() {
+        return None;
+    }
+    let count = usize::try_from(list.num).unwrap_or(0);
+    for i in 0..count {
+        let name = unsafe { *list.keys.add(i) };
+        if name.is_null() {
+            continue;
+        }
+        if unsafe { CStr::from_ptr(name) }.to_str() == Ok(key) {
+            return Some(unsafe { &*list.values.add(i) });
+        }
+    }
+    None
+}
+
+/// One track entry of `track-list`: a map with an integer
+/// `id` and a known `type`. Entries without either are not
+/// selectable tracks and are skipped.
+fn track_from_map(node: &MpvNode) -> Option<MpvTrack> {
+    let id = node_int(map_value(node, "id")?)?;
+    let kind = match map_value(node, "type").and_then(node_text).as_deref() {
+        Some("audio") => TrackKind::Audio,
+        Some("video") => TrackKind::Video,
+        Some("sub") => TrackKind::Subtitle,
+        _ => return None,
+    };
+    Some(MpvTrack {
+        id,
+        kind,
+        title: map_value(node, "title")
+            .and_then(node_text)
+            .unwrap_or_default(),
+        lang: map_value(node, "lang")
+            .and_then(node_text)
+            .unwrap_or_default(),
+        selected: map_value(node, "selected")
+            .and_then(node_flag)
+            .unwrap_or(false),
+        external: map_value(node, "external")
+            .and_then(node_flag)
+            .unwrap_or(false),
+    })
+}
+
+/// Walk a `track-list` node (an array of track maps) into
+/// owned tracks. Any other node shape yields no tracks.
+fn tracks_from_node(node: &MpvNode) -> Vec<MpvTrack> {
+    if node.format != FORMAT_NODE_ARRAY {
+        return Vec::new();
+    }
+    let list = unsafe { &*node.value.list };
+    if list.values.is_null() {
+        return Vec::new();
+    }
+    let count = usize::try_from(list.num).unwrap_or(0);
+    let mut out = Vec::new();
+    for i in 0..count {
+        if let Some(track) = track_from_map(unsafe { &*list.values.add(i) }) {
+            out.push(track);
+        }
+    }
+    out
+}
+
+/// Parse a track-selection property value (`sid`/`aid`): a
+/// track id, -1 for `no` (off), -2 for anything else. The
+/// vocabulary mirrors libVLC's selected-track getter, so the
+/// app layer can treat both engines the same way.
+fn parse_track_selection(text: &str) -> i32 {
+    if text == "no" {
+        return -1;
+    }
+    text.parse::<i32>().unwrap_or(-2)
+}
+
+/// Parse the `sub-delay` property (seconds) into
+/// milliseconds; zero when unparseable, like libVLC's delay
+/// getter.
+fn parse_delay_ms(text: &str) -> i64 {
+    #[allow(clippy::cast_possible_truncation)]
+    text.parse::<f64>()
+        .map_or(0, |seconds| (seconds * 1000.0).round() as i64)
 }
 
 /// A loaded libmpv client with its event thread. The handles
@@ -1322,6 +1493,134 @@ impl MpvEngine {
     pub fn current_vo(&self) -> Option<String> {
         self.property_string("current-vo")
     }
+
+    /// The current file's tracks, copied out of the
+    /// `track-list` property: every audio, video and
+    /// subtitle track in demuxer order. Empty before a file
+    /// loads and when libmpv cannot report the list.
+    #[must_use]
+    pub fn tracks(&self) -> Vec<MpvTrack> {
+        let Ok(name) = CString::new("track-list") else {
+            return Vec::new();
+        };
+        let mut node = MpvNode {
+            value: NodeValue {
+                text: std::ptr::null_mut(),
+            },
+            format: 0,
+        };
+        let code = unsafe {
+            (self.inner.fns.get_property)(
+                self.inner.ctx,
+                name.as_ptr(),
+                FORMAT_NODE,
+                std::ptr::addr_of_mut!(node).cast::<c_void>(),
+            )
+        };
+        if code < 0 {
+            return Vec::new();
+        }
+        let tracks = tracks_from_node(&node);
+        unsafe { (self.inner.fns.free_node_contents)(&raw mut node) };
+        tracks
+    }
+
+    /// The audio tracks as (id, name) pairs, the same shape
+    /// the VLC engine returns; the name is the track's title
+    /// or language and may be empty.
+    #[must_use]
+    pub fn audio_tracks(&self) -> Vec<(i32, String)> {
+        self.track_pairs(TrackKind::Audio)
+    }
+
+    /// The subtitle tracks as (id, name) pairs, the same
+    /// shape the VLC engine returns.
+    #[must_use]
+    pub fn subtitle_tracks(&self) -> Vec<(i32, String)> {
+        self.track_pairs(TrackKind::Subtitle)
+    }
+
+    fn track_pairs(&self, kind: TrackKind) -> Vec<(i32, String)> {
+        self.tracks()
+            .into_iter()
+            .filter(|track| track.kind == kind)
+            .filter_map(|track| {
+                i32::try_from(track.id)
+                    .ok()
+                    .filter(|id| *id >= 0)
+                    .map(|id| (id, track.name()))
+            })
+            .collect()
+    }
+
+    /// The selected subtitle track id: -1 when subtitles
+    /// are off, -2 when libmpv cannot say. Mirrors the VLC
+    /// engine's getter.
+    #[must_use]
+    pub fn subtitle_track(&self) -> i32 {
+        self.track_selection("sid")
+    }
+
+    /// Select a subtitle track by id, or -1 to turn
+    /// subtitles off. The set is confirmed by reading the
+    /// selection back from libmpv: true only when the engine
+    /// reports the requested selection afterwards. This
+    /// read-back is what makes the selection reportable
+    /// honestly (the deferral in validation 0130/0131 was
+    /// for lack of exactly this confirmation).
+    pub fn set_subtitle_track(&self, id: i32) -> bool {
+        self.select_track("sid", id)
+    }
+
+    /// The selected audio track id, mirroring the VLC
+    /// engine's getter (-2 when libmpv cannot say).
+    #[must_use]
+    pub fn audio_track(&self) -> i32 {
+        self.track_selection("aid")
+    }
+
+    /// Select an audio track by id, confirmed by the same
+    /// read-back as [`MpvEngine::set_subtitle_track`].
+    pub fn set_audio_track(&self, id: i32) -> bool {
+        self.select_track("aid", id)
+    }
+
+    fn track_selection(&self, property: &str) -> i32 {
+        self.property_string(property)
+            .map_or(-2, |text| parse_track_selection(&text))
+    }
+
+    fn select_track(&self, property: &str, id: i32) -> bool {
+        let value = if id < 0 {
+            "no".to_string()
+        } else {
+            id.to_string()
+        };
+        if self.set_string_property(property, &value) < 0 {
+            return false;
+        }
+        self.track_selection(property) == id
+    }
+
+    /// The subtitle delay in milliseconds (libmpv's
+    /// `sub-delay` property is in seconds). Zero when
+    /// libmpv cannot say, like the VLC engine's getter.
+    #[must_use]
+    pub fn subtitle_delay_ms(&self) -> i64 {
+        self.property_string("sub-delay")
+            .map_or(0, |text| parse_delay_ms(&text))
+    }
+
+    /// Set the subtitle delay in milliseconds, confirmed by
+    /// reading the applied delay back from libmpv.
+    pub fn set_subtitle_delay_ms(&self, ms: i64) -> bool {
+        #[allow(clippy::cast_precision_loss)]
+        let seconds = ms as f64 / 1000.0;
+        if self.set_string_property("sub-delay", &format!("{seconds:.3}")) < 0 {
+            return false;
+        }
+        self.subtitle_delay_ms() == ms
+    }
 }
 
 #[cfg(test)]
@@ -1559,5 +1858,146 @@ mod tests {
         assert!(candidates
             .iter()
             .any(|candidate| candidate == "libmpv.2.dylib"));
+    }
+
+    // Node-tree fixtures for the track-list walker. The
+    // allocations are leaked on purpose: the walker only
+    // borrows, and a test process may keep them.
+    fn leak_text(text: &str) -> *mut c_char {
+        CString::new(text).unwrap().into_raw()
+    }
+
+    fn string_node(text: &str) -> MpvNode {
+        MpvNode {
+            value: NodeValue {
+                text: leak_text(text),
+            },
+            format: FORMAT_STRING,
+        }
+    }
+
+    fn int_node(value: i64) -> MpvNode {
+        MpvNode {
+            value: NodeValue { int: value },
+            format: FORMAT_INT64,
+        }
+    }
+
+    fn flag_node(value: bool) -> MpvNode {
+        MpvNode {
+            value: NodeValue {
+                flag: c_int::from(value),
+            },
+            format: FORMAT_FLAG,
+        }
+    }
+
+    fn map_node(entries: Vec<(&str, MpvNode)>) -> MpvNode {
+        let mut values: Vec<MpvNode> = Vec::new();
+        let mut keys: Vec<*mut c_char> = Vec::new();
+        for (key, value) in entries {
+            keys.push(leak_text(key));
+            values.push(value);
+        }
+        let list = Box::new(MpvNodeList {
+            num: c_int::try_from(values.len()).unwrap_or(0),
+            values: values.as_mut_ptr(),
+            keys: keys.as_mut_ptr(),
+        });
+        std::mem::forget(values);
+        std::mem::forget(keys);
+        MpvNode {
+            value: NodeValue {
+                list: Box::leak(list),
+            },
+            format: FORMAT_NODE_MAP,
+        }
+    }
+
+    fn array_node(entries: Vec<MpvNode>) -> MpvNode {
+        let mut values = entries;
+        let list = Box::new(MpvNodeList {
+            num: c_int::try_from(values.len()).unwrap_or(0),
+            values: values.as_mut_ptr(),
+            keys: std::ptr::null_mut(),
+        });
+        std::mem::forget(values);
+        MpvNode {
+            value: NodeValue {
+                list: Box::leak(list),
+            },
+            format: FORMAT_NODE_ARRAY,
+        }
+    }
+
+    #[test]
+    fn track_list_walks_the_node_tree() {
+        let list = array_node(vec![
+            map_node(vec![
+                ("id", int_node(0)),
+                ("type", string_node("video")),
+                ("selected", flag_node(true)),
+            ]),
+            map_node(vec![
+                ("id", int_node(1)),
+                ("type", string_node("audio")),
+                ("title", string_node("English")),
+                ("selected", flag_node(true)),
+            ]),
+            map_node(vec![
+                ("id", int_node(2)),
+                ("type", string_node("audio")),
+                ("lang", string_node("hu")),
+            ]),
+            map_node(vec![
+                ("id", int_node(3)),
+                ("type", string_node("sub")),
+                ("title", string_node("English subtitles")),
+                ("lang", string_node("en")),
+            ]),
+            map_node(vec![
+                ("id", int_node(4)),
+                ("type", string_node("sub")),
+                ("lang", string_node("hu")),
+                ("external", flag_node(true)),
+            ]),
+            // No id: not selectable, skipped.
+            map_node(vec![("type", string_node("sub"))]),
+            // Unknown kind: skipped.
+            map_node(vec![("id", int_node(9)), ("type", string_node("data"))]),
+        ]);
+        let tracks = tracks_from_node(&list);
+        assert_eq!(tracks.len(), 5);
+        assert_eq!(tracks[0].kind, TrackKind::Video);
+        assert!(tracks[0].selected);
+        assert_eq!(tracks[1].kind, TrackKind::Audio);
+        assert_eq!(tracks[1].name(), "English");
+        assert_eq!(tracks[2].name(), "hu");
+        assert!(!tracks[2].selected);
+        assert_eq!(tracks[3].kind, TrackKind::Subtitle);
+        assert_eq!(tracks[3].name(), "English subtitles");
+        assert!(!tracks[3].external);
+        assert_eq!(tracks[4].name(), "hu");
+        assert!(tracks[4].external);
+        // A non-array root yields nothing.
+        assert!(tracks_from_node(&string_node("x")).is_empty());
+        assert!(tracks_from_node(&map_node(vec![])).is_empty());
+    }
+
+    #[test]
+    fn track_selection_parses_the_property_vocabulary() {
+        assert_eq!(parse_track_selection("no"), -1);
+        assert_eq!(parse_track_selection("0"), 0);
+        assert_eq!(parse_track_selection("12"), 12);
+        assert_eq!(parse_track_selection("auto"), -2);
+        assert_eq!(parse_track_selection(""), -2);
+    }
+
+    #[test]
+    fn delay_parses_seconds_to_milliseconds() {
+        assert_eq!(parse_delay_ms("0"), 0);
+        assert_eq!(parse_delay_ms("0.5"), 500);
+        assert_eq!(parse_delay_ms("-1.25"), -1250);
+        assert_eq!(parse_delay_ms("junk"), 0);
     }
 }

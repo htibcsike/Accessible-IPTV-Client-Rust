@@ -1014,6 +1014,15 @@ struct PlayerState {
     /// render into. The other surfaces never touch them.
     mpv_frame: Option<Bitmap>,
     mpv_frame_pixels: Vec<u8>,
+    /// MPV track publication state, mirroring the VLC fields:
+    /// the audio track ids published to the track surfaces,
+    /// whether the saved audio preference has been applied
+    /// for this load, and the subtitle track ids the
+    /// Subtitles menu was last built from (a change rebuilds
+    /// it). The VLC session never reads these and vice versa.
+    mpv_track_ids: Vec<i32>,
+    mpv_tracks_ready: bool,
+    mpv_published_subs: Vec<i32>,
     /// The play waiting for that start; a later play replaces it.
     pending_play: Option<(Channel, PlaybackRequest)>,
     /// Whether this stream was started with video. Reconnects keep
@@ -1216,6 +1225,9 @@ impl Default for PlayerState {
             mpv_stop_done: None,
             mpv_frame: None,
             mpv_frame_pixels: Vec::new(),
+            mpv_track_ids: Vec::new(),
+            mpv_tracks_ready: false,
+            mpv_published_subs: Vec::new(),
             pending_play: None,
             video_visible: true,
             fullscreen_layout_pending: false,
@@ -13820,6 +13832,9 @@ fn dispatch_mpv_load(
         state.vlc_active = false;
         state.engine = ActiveEngine::Mpv;
         state.mpv_active = true;
+        state.mpv_track_ids.clear();
+        state.mpv_tracks_ready = false;
+        state.mpv_published_subs.clear();
         state.play_started_ms = now_ms();
         if let Some(win) = &state.window {
             win.media.stop();
@@ -14091,13 +14106,22 @@ fn apply_engine_to_playback_menu(player: &Rc<RefCell<PlayerState>>) {
         // then restore the placeholder with the engine's text.
         let stale: Vec<i32> = {
             let mut state = player.borrow_mut();
+            if engine != ActiveEngine::Vlc {
+                // A non-VLC play starts track publication
+                // over for whichever engine owns it.
+                state.vlc_track_ids.clear();
+                state.mpv_track_ids.clear();
+            }
             state.track_menu_ids.drain(..).collect()
         };
         for old in stale {
             menu_delete_if_present(&menu, old);
         }
         menu_delete_if_present(&menu, PM_NO_TRACKS);
-        if full {
+        if full || engine == ActiveEngine::Mpv {
+            // Both real engines publish their audio tracks
+            // once the stream reports them; until then the
+            // submenu carries the same placeholder.
             menu_add(
                 &menu,
                 PM_NO_TRACKS,
@@ -14109,18 +14133,17 @@ fn apply_engine_to_playback_menu(player: &Rc<RefCell<PlayerState>>) {
             menu_add(
                 &menu,
                 PM_NO_TRACKS,
-                if engine == ActiveEngine::Mpv {
-                    "Audio tracks are not available with the MPV engine yet"
-                } else {
-                    "Audio tracks are not available with the basic player"
-                },
+                "Audio tracks are not available with the basic player",
                 "",
                 ItemKind::Normal,
             );
-            // The window's track list belongs to the full player
-            // too; stale choices must not survive a fallback play.
+        }
+        if !full {
+            // The window's track list belongs to the real
+            // engines; stale choices must not survive a
+            // fallback play, and an MPV play republishes its
+            // own list when its tracks land.
             win.tracks.clear();
-            player.borrow_mut().vlc_track_ids.clear();
         }
         menu.enable_item(PM_NO_TRACKS, false);
     }
@@ -14252,7 +14275,13 @@ fn engine_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) -> 
         let queued = queue_mpv_load(player, request);
         if queued {
             let mut state = player.borrow_mut();
+            // The VLC twin above: a retry load owes its
+            // subtitle-timing restore at Playing and its
+            // track publication starts over.
+            state.subtitle_timing_pending = true;
             state.mpv_active = true;
+            state.mpv_tracks_ready = false;
+            state.track_attempts = 0;
             state.play_started_ms = now_ms();
             state.status_buffer_seconds = f64::from(state.cache_plan.cache_ms(
                 request.live,
@@ -15057,37 +15086,85 @@ fn playback_menu(player: &Rc<RefCell<PlayerState>>) -> Option<Menu> {
     win.frame.get_menu_bar()?.get_menu(0)
 }
 
-/// The Audio Track submenu (Playback menu position 9, after
-/// Play/Pause, Stop, Sleep Timer, Mute, the live-buffer items,
-/// Record and a separator).
+/// One of the Playback menu's dynamic submenus, found by
+/// the item ids it carries: the menu grew transport and
+/// navigation blocks after the track submenus' positions
+/// were first chosen, so the fixed positions these lookups
+/// used (9 and 10) silently stopped landing on them and
+/// every track-menu publication became a no-op (found by
+/// the MPV track work, validation 0136; the VLC path shares
+/// these helpers and had the same defect). Item ids are
+/// stable across menu growth and UI language: each submenu
+/// holds either its placeholder id or radios in its own id
+/// range, in every state it can be in.
+fn playback_submenu_by_ids(
+    player: &Rc<RefCell<PlayerState>>,
+    in_range: impl Fn(i32) -> bool,
+) -> Option<Menu> {
+    let menu = playback_menu(player)?;
+    for pos in 0..menu.get_item_count() {
+        let item = menu.find_item_by_position(pos)?;
+        let Some(sub) = item.get_sub_menu() else {
+            continue;
+        };
+        for sub_pos in 0..sub.get_item_count() {
+            let sub_item = sub.find_item_by_position(sub_pos)?;
+            if in_range(sub_item.get_item_id()) {
+                return Some(sub);
+            }
+        }
+    }
+    None
+}
+
+/// The Audio Track submenu: its placeholder id, or the
+/// published track radios in the `PM_TRACK_BASE` range.
 fn audio_track_menu(player: &Rc<RefCell<PlayerState>>) -> Option<Menu> {
-    playback_menu(player)?
-        .find_item_by_position(9)?
-        .get_sub_menu()
+    playback_submenu_by_ids(player, |id| {
+        id == PM_NO_TRACKS || (PM_TRACK_BASE..PM_TRACK_BASE + 40).contains(&id)
+    })
 }
 
-/// The Subtitles submenu (position 10, after Audio Track).
+/// The Subtitles submenu: the placeholder and the track
+/// radios share the `PM_SUB_BASE` range.
 fn subtitle_menu(player: &Rc<RefCell<PlayerState>>) -> Option<Menu> {
-    playback_menu(player)?
-        .find_item_by_position(10)?
-        .get_sub_menu()
+    playback_submenu_by_ids(player, |id| (PM_SUB_BASE..PM_SUB_BASE + 41).contains(&id))
 }
 
-/// Republish the Subtitles submenu from libVLC (P08): radio
-/// items Off + the embedded tracks in description order, the
-/// current selection checked. Runs when the audio refresh sees
-/// a changed track list and when a selection is made.
+/// The active real engine's subtitle surface: the subtitle
+/// tracks and the current selection from libVLC or libmpv,
+/// whichever engine owns the session. None when neither
+/// engine is live (the basic player has no subtitle tracks).
+fn active_subtitle_tracks(state: &PlayerState) -> Option<(Vec<(i32, String)>, i32)> {
+    if state.vlc_active {
+        state
+            .vlc
+            .as_ref()
+            .map(|engine| (engine.subtitle_tracks(), engine.subtitle_track()))
+    } else if state.mpv_active {
+        state
+            .mpv
+            .as_ref()
+            .map(|engine| (engine.subtitle_tracks(), engine.subtitle_track()))
+    } else {
+        None
+    }
+}
+
+/// Republish the Subtitles submenu from the active engine
+/// (P08): radio items Off + the embedded tracks in
+/// description order, the current selection checked. Runs
+/// when the track refresh sees a changed track list and
+/// when a selection is made.
 fn refresh_subtitle_menu(player: &Rc<RefCell<PlayerState>>) {
     let (tracks, current) = {
         let state = player.borrow();
-        if !state.vlc_active {
-            return;
-        }
-        match &state.vlc {
-            Some(engine) => (engine.subtitle_tracks(), engine.subtitle_track()),
+        match active_subtitle_tracks(&state) {
+            Some(pair) => pair,
             None => return,
         }
     };
+
     let choices: Vec<i32> = std::iter::once(-1)
         .chain(tracks.iter().map(|(id, _)| *id).filter(|id| *id >= 0))
         .collect();
@@ -15099,6 +15176,29 @@ fn refresh_subtitle_menu(player: &Rc<RefCell<PlayerState>>) {
     let Some(menu) = subtitle_menu(player) else {
         return;
     };
+    {
+        // A selection-only change moves the check mark and
+        // nothing else: rebuilding here would delete the very
+        // menu item whose command is being processed, which
+        // crashes wx's own menu handling when the click was
+        // synthesized with the menu still tracked open
+        // (validation 0136). The full rebuild below is for a
+        // changed track list, which arrives from the player
+        // poll with no menu open.
+        let state = player.borrow();
+        if choices == state.spu_ids && !state.spu_menu_ids.is_empty() {
+            for (index, spu) in choices.iter().enumerate() {
+                let id = PM_SUB_BASE + i32::try_from(index).unwrap_or(0);
+                menu.check_item(id, *spu == selected);
+            }
+            drop(state);
+            let mut state = player.borrow_mut();
+            if current >= -1 {
+                state.selected_spu = current;
+            }
+            return;
+        }
+    }
     let mut state = player.borrow_mut();
     for old in state.spu_menu_ids.drain(..) {
         menu_delete_if_present(&menu, old);
@@ -15140,22 +15240,37 @@ fn refresh_subtitle_menu(player: &Rc<RefCell<PlayerState>>) {
     }
 }
 
-/// Select an embedded subtitle track (or Off) in VLC (P08).
-/// Selecting an embedded track discards the sidecar file's
-/// cues, as Python does; selecting Off keeps already-shown
-/// review text but silences display and speech.
+/// Select an embedded subtitle track (or Off) on the
+/// active engine (P08). Under MPV the set is confirmed by
+/// the engine's read-back first: a refused selection
+/// changes nothing and says so, instead of announcing a
+/// track the engine did not take. Selecting an embedded
+/// track discards the sidecar file's cues, as Python does;
+/// selecting Off keeps already-shown review text but
+/// silences display and speech.
 fn select_subtitle_track(
     player: &Rc<RefCell<PlayerState>>,
     persist: &Persist,
     status: Status,
     spu: i32,
 ) {
+    let mpv_refused = {
+        let state = player.borrow();
+        state.mpv_active
+            && state
+                .mpv
+                .as_ref()
+                .is_some_and(|engine| !engine.set_subtitle_track(spu))
+    };
+    if mpv_refused {
+        refresh_subtitle_menu(player);
+        player_status(status, persist, "Subtitle track unavailable", 1);
+        return;
+    }
     let name = {
         let state = player.borrow();
-        state
-            .vlc
-            .as_ref()
-            .map(iptv_vlc::VlcEngine::subtitle_tracks)
+        active_subtitle_tracks(&state)
+            .map(|(tracks, _)| tracks)
             .unwrap_or_default()
             .iter()
             .find(|(id, _)| *id == spu)
@@ -15216,21 +15331,14 @@ fn select_subtitle_track(
 fn cycle_subtitle_track(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
     let (choices, current) = {
         let state = player.borrow();
-        if !state.vlc_active {
+        if !state.vlc_active && !state.mpv_active {
             status.set_label("Subtitle tracks are not available with the basic player.");
             return;
         }
-        match &state.vlc {
-            Some(engine) => {
+        match active_subtitle_tracks(&state) {
+            Some((tracks, live)) => {
                 let mut choices = vec![-1];
-                choices.extend(
-                    engine
-                        .subtitle_tracks()
-                        .iter()
-                        .map(|(id, _)| *id)
-                        .filter(|id| *id >= 0),
-                );
-                let live = engine.subtitle_track();
+                choices.extend(tracks.iter().map(|(id, _)| *id).filter(|id| *id >= 0));
                 (choices, if live >= -1 { live } else { state.selected_spu })
             }
             None => return,
@@ -15377,6 +15485,14 @@ fn choose_audio_track(
                 refused = !engine.set_audio_track(id);
             }
         }
+    } else if state.mpv_active {
+        // MPV confirms the set by read-back, like the VLC
+        // engine's bool: a refusal reports the same way.
+        if let Some(id) = state.mpv_track_ids.get(index as usize).copied() {
+            if let Some(engine) = &state.mpv {
+                refused = !engine.set_audio_track(id);
+            }
+        }
     }
     if refused {
         // Python's failed set reports and keeps the old
@@ -15406,7 +15522,11 @@ fn cycle_audio_track(player: &Rc<RefCell<PlayerState>>, persist: &Persist, statu
             return;
         };
         (
-            state.vlc_track_ids.len(),
+            if state.mpv_active {
+                state.mpv_track_ids.len()
+            } else {
+                state.vlc_track_ids.len()
+            },
             win.tracks.get_selection().unwrap_or(0),
             win.tracks.get_string_selection().unwrap_or_default(),
         )
@@ -18191,16 +18311,19 @@ fn poll_vlc_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
 }
 
 /// Poll the MPV engine on the player tick (spec 0008), the
-/// `poll_vlc_state` twin minus the VLC-only surfaces (track
-/// publication, subtitle timing, the freeze watchdog, the
-/// recording-queue failure case): the session hears Playing
-/// only on the engine's own restart confirmation, and live
-/// history is recorded only on that confirmation — the same
-/// rule as the other engines. An MPV failure recovers through
-/// the session exactly like a VLC one; it never re-routes to
-/// another engine.
+/// `poll_vlc_state` twin minus the VLC-only surfaces (the
+/// freeze watchdog, the recording-queue failure case): the
+/// session hears Playing only on the engine's own restart
+/// confirmation, and live history is recorded only on that
+/// confirmation — the same rule as the other engines. Track
+/// publication and the subtitle-timing restore run here
+/// exactly as in the VLC poll, over the MPV track surface.
+/// An MPV failure recovers through the session exactly like
+/// a VLC one; it never re-routes to another engine.
+#[allow(clippy::too_many_lines)]
 fn poll_mpv_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
     let mut confirm_history = false;
+    let mut setup_tracks = false;
     {
         let mut state = player.borrow_mut();
         if !state.mpv_active {
@@ -18252,6 +18375,23 @@ fn poll_mpv_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
                         engine.set_mute(true);
                     }
                 }
+                // PR #36 twin: restore the per-media subtitle
+                // delay once this load reaches Playing; a
+                // failure is logged, never fatal.
+                if state.subtitle_timing_pending {
+                    state.subtitle_timing_pending = false;
+                    if state.subtitle_timing_ms != 0
+                        && !engine.set_subtitle_delay_ms(state.subtitle_timing_ms)
+                    {
+                        iptv_core::applog::warn("player", "Could not restore subtitle timing");
+                    }
+                }
+                // Track publication is retried (P07), as in
+                // the VLC poll: the refresh runs every Playing
+                // poll until the preference settles or the
+                // attempt budget runs out, and republishes the
+                // controls whenever the list changes.
+                setup_tracks = true;
             }
             iptv_mpv::MpvState::Buffering => {
                 state.session.note_buffering(true, now_ms());
@@ -18298,6 +18438,9 @@ fn poll_mpv_state(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: 
     }
     if confirm_history {
         record_history_once(player, persist);
+    }
+    if setup_tracks {
+        apply_mpv_tracks(player, persist);
     }
 }
 
@@ -18524,6 +18667,156 @@ fn apply_vlc_tracks(player: &Rc<RefCell<PlayerState>>, persist: &Persist) {
             }
         }
         // The embedded subtitle list republishes alongside.
+        refresh_subtitle_menu(player);
+    }
+}
+
+/// Refresh the player window's audio tracks from libmpv:
+/// the [`apply_vlc_tracks`] twin for the MPV session, over
+/// the engine's `track-list` surface. Publication and
+/// preference application mirror the VLC path, with one
+/// difference the engine makes possible: a preference set
+/// is confirmed by libmpv's read-back, and only a confirmed
+/// set settles the preference; a refused set retries inside
+/// the same ~10 s attempt budget instead of being announced
+/// as applied. The subtitle list republishes whenever its
+/// ids change, on its own check, so a file with subtitles
+/// but no audio tracks still gets its menu.
+#[allow(clippy::too_many_lines)]
+fn apply_mpv_tracks(player: &Rc<RefCell<PlayerState>>, persist: &Persist) {
+    let (tracks, sub_ids) = {
+        let state = player.borrow();
+        match &state.mpv {
+            Some(engine) => (
+                engine.audio_tracks(),
+                engine
+                    .subtitle_tracks()
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .filter(|id| *id >= 0)
+                    .collect::<Vec<i32>>(),
+            ),
+            None => (Vec::new(), Vec::new()),
+        }
+    };
+    let sub_changed = sub_ids != player.borrow().mpv_published_subs;
+    if sub_changed {
+        player.borrow_mut().mpv_published_subs = sub_ids;
+    }
+    if tracks.is_empty() {
+        let mut state = player.borrow_mut();
+        if !state.mpv_tracks_ready {
+            state.track_attempts += 2;
+            if state.track_attempts >= 20 {
+                state.mpv_tracks_ready = true;
+            }
+        }
+        drop(state);
+        if sub_changed {
+            refresh_subtitle_menu(player);
+        }
+        return;
+    }
+    let ids: Vec<i32> = tracks.iter().map(|(id, _)| *id).collect();
+    let changed = ids != player.borrow().mpv_track_ids;
+    let win = {
+        let mut state = player.borrow_mut();
+        if changed {
+            state.mpv_track_ids = ids;
+        }
+        state.window.clone()
+    };
+    let Some(win) = win else {
+        return;
+    };
+    if changed {
+        win.tracks.clear();
+        for (_, name) in &tracks {
+            win.tracks.append(name);
+        }
+    }
+    if !player.borrow().mpv_tracks_ready {
+        let (keywords, prefer_ad, desired, supply_index) = {
+            let config = persist.config.borrow();
+            let state = player.borrow();
+            (
+                iptv_core::audiotracks::ordered_preference_keywords(
+                    state.supply_audio_name.as_deref(),
+                    config.bool_or("prefer_audio_description", false),
+                    Some(config.string_or("last_audio_track", "")).as_deref(),
+                    &config.string_list("preferred_audio_tracks"),
+                ),
+                config.bool_or("prefer_audio_description", false),
+                state.desired_track.clone(),
+                state.supply_audio_index,
+            )
+        };
+        let pairs: Vec<(i64, String)> = tracks
+            .iter()
+            .map(|(id, name)| (i64::from(*id), name.clone()))
+            .collect();
+        let chosen = desired
+            .as_ref()
+            .and_then(|want| {
+                tracks
+                    .iter()
+                    .find(|(_, name)| name == want)
+                    .map(|(id, _)| *id)
+            })
+            .or_else(|| {
+                iptv_core::audiotracks::select_preferred_audio_track(
+                    &pairs,
+                    &keywords,
+                    supply_index,
+                    prefer_ad,
+                )
+                .map(|id| i32::try_from(id).unwrap_or(-1))
+            });
+        let mut state = player.borrow_mut();
+        state.track_attempts += 2;
+        if let Some(id) = chosen {
+            let applied = state
+                .mpv
+                .as_ref()
+                .is_some_and(|engine| engine.set_audio_track(id));
+            if applied {
+                // N23: the applied track is the status line's
+                // Audio segment.
+                if let Some((_, name)) = tracks.iter().find(|(track_id, _)| *track_id == id) {
+                    state.audio_track_label.clone_from(name);
+                }
+                if let Some(position) = state.mpv_track_ids.iter().position(|track| *track == id) {
+                    win.tracks
+                        .set_selection(u32::try_from(position).unwrap_or(0));
+                }
+                state.mpv_tracks_ready = true;
+            } else if state.track_attempts >= 20 {
+                state.mpv_tracks_ready = true;
+            }
+        } else if state.track_attempts >= 20 {
+            state.mpv_tracks_ready = true;
+        }
+        drop(state);
+    }
+    if changed {
+        if let Some(menu) = audio_track_menu(player) {
+            let mut state = player.borrow_mut();
+            for old in state.track_menu_ids.drain(..) {
+                menu_delete_if_present(&menu, old);
+            }
+            menu_delete_if_present(&menu, PM_NO_TRACKS);
+            for (index, (_, name)) in tracks.iter().enumerate() {
+                let id = PM_TRACK_BASE + i32::try_from(index).unwrap_or(0);
+                menu_add(&menu, id, name, "", ItemKind::Radio);
+                state.track_menu_ids.push(id);
+            }
+            let selected = win.tracks.get_selection().unwrap_or(0);
+            if let Some(id) = state.track_menu_ids.get(selected as usize) {
+                menu.check_item(*id, true);
+            }
+        }
+    }
+    if changed || sub_changed {
         refresh_subtitle_menu(player);
     }
 }
@@ -19344,14 +19637,15 @@ fn show_next_episode_dialog(
 }
 
 /// PR #36: apply a subtitle delay (Python
-/// `_apply_subtitle_timing`): validate, set on libVLC in
-/// microseconds, then reset the cue state so display and
-/// speech re-anchor to the shifted timing. A failure changes
-/// nothing else.
+/// `_apply_subtitle_timing`): validate, set on the active
+/// engine (libVLC in microseconds, libmpv confirmed by
+/// read-back), then reset the cue state so display and
+/// speech re-anchor to the shifted timing. A failure
+/// changes nothing else.
 ///
 /// # Errors
-/// Returns Python's messages for an out-of-range delay and a
-/// libVLC refusal.
+/// Returns Python's messages for an out-of-range delay and
+/// an engine refusal.
 fn apply_subtitle_timing(
     player: &Rc<RefCell<PlayerState>>,
     persist: &Persist,
@@ -19362,12 +19656,21 @@ fn apply_subtitle_timing(
         return Err(tr("Invalid subtitle delay."));
     }
     let mut state = player.borrow_mut();
-    let Some(engine) = state.vlc.clone() else {
-        return Err(tr("Subtitle timing could not be changed."));
-    };
-    match engine.set_subtitle_delay_us(milliseconds * 1000) {
-        Some(code) if code >= 0 => {}
-        _ => return Err(tr("Subtitle timing could not be changed.")),
+    if state.mpv_active {
+        let Some(engine) = state.mpv.clone() else {
+            return Err(tr("Subtitle timing could not be changed."));
+        };
+        if !engine.set_subtitle_delay_ms(milliseconds) {
+            return Err(tr("Subtitle timing could not be changed."));
+        }
+    } else {
+        let Some(engine) = state.vlc.clone() else {
+            return Err(tr("Subtitle timing could not be changed."));
+        };
+        match engine.set_subtitle_delay_us(milliseconds * 1000) {
+            Some(code) if code >= 0 => {}
+            _ => return Err(tr("Subtitle timing could not be changed.")),
+        }
     }
     state.subtitle_timing_ms = milliseconds;
     state.subtitle_timing_pending = false;
@@ -19402,12 +19705,18 @@ fn prompt_subtitle_timing(
 ) {
     let (initial, generation) = {
         let state = player.borrow();
-        let current = state
-            .vlc
-            .as_ref()
-            .map_or(state.subtitle_timing_ms, |engine| {
-                engine.subtitle_delay_ms()
-            });
+        let engine_delay = if state.mpv_active {
+            state
+                .mpv
+                .as_ref()
+                .map(iptv_mpv::MpvEngine::subtitle_delay_ms)
+        } else {
+            state
+                .vlc
+                .as_ref()
+                .map(iptv_vlc::VlcEngine::subtitle_delay_ms)
+        };
+        let current = engine_delay.unwrap_or(state.subtitle_timing_ms);
         (current.clamp(-600_000, 600_000), state.session.generation())
     };
     let dialog = Dialog::builder(&frame, &tr("Subtitle Timing..."))
@@ -20644,7 +20953,7 @@ fn prompt_recording_chapters(
 }
 
 /// The 150 ms subtitle tick (P10): deliver finished parses,
-/// adopt the sidecar's VLC track once it binds, and sample
+/// adopt the sidecar's engine track once it binds, and sample
 /// the active cue for the label and for speech — a cue lying
 /// entirely between one-second ticks is still presented.
 fn subtitle_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: Status) {
@@ -20671,8 +20980,15 @@ fn subtitle_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: S
             && state.file_subtitle_track.is_none()
             && !state.embedded_speech
         {
-            if let Some(engine) = &state.vlc {
-                let spu = engine.subtitle_track();
+            // Adopt the active engine's bound track (VLC or
+            // MPV) once it binds, so the sidecar cues follow
+            // the track the engine actually selected.
+            let spu = if state.mpv_active {
+                state.mpv.as_ref().map(iptv_mpv::MpvEngine::subtitle_track)
+            } else {
+                state.vlc.as_ref().map(iptv_vlc::VlcEngine::subtitle_track)
+            };
+            if let Some(spu) = spu {
                 if spu >= 0 {
                     state.file_subtitle_track = Some(spu);
                     state.selected_spu = spu;
@@ -20691,6 +21007,11 @@ fn subtitle_tick(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status: S
 /// delay.
 fn subtitle_position(state: &PlayerState) -> i64 {
     let (position, _) = position_length(state);
+    if state.mpv_active {
+        if let Some(engine) = &state.mpv {
+            return position - engine.subtitle_delay_ms();
+        }
+    }
     if state.vlc_active {
         if let Some(engine) = &state.vlc {
             return position - engine.subtitle_delay_ms();
