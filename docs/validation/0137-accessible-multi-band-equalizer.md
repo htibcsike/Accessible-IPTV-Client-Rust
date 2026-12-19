@@ -58,12 +58,86 @@ now sit outside both dynamic track ranges (5380..=5386), and
 a unit test guards every Playback menu id against the ranges
 and against duplicates.
 
-## Mac live check (pending)
+## Mac live check (2026-12-19)
 
-Not yet run when this note was written. To append: VLC and
-MPV playback with a preset audibly changing the sound, the
-MPV `af` chain read back, Cancel restoring the opening
-curve, and persistence across an app restart.
+Release build, scratch `HOME` (no real config existed on this
+Mac to back up; the scratch config path is in the log), the
+0136 generated MKV served over local HTTP, Homebrew libmpv
+0.42.0, VLC.app libVLC 3.0.24, the dialog driven through the
+accessibility tree.
+
+- Dialog: Enable equalizer checkbox (focused on open),
+  Preset popup, Preamp and ten band sliders whose
+  descriptions carry name and value ("60 Hz band,
+  6 decibels"), the status line, and Reset / OK / Cancel all
+  present. Tab moves Enable to Preset and Shift-Tab wraps
+  Cancel, OK, Reset, but the sliders do not take keyboard
+  focus on macOS (wx/NSSlider: even `set_focus` on a slider
+  falls back to the checkbox; the player volume and seek
+  sliders behave the same, so this is pre-existing, not an
+  equalizer regression). Accessibility increment/decrement
+  adjust a slider by 2 decibels (a twentieth of the range)
+  and update its spoken name and the status line; setting
+  the accessibility value is exact. VoiceOver adjustment
+  therefore works; Tab-only slider access on Mac does not,
+  and needs a decision (see Not covered).
+- MPV: the log confirmed playback ("MPV playback confirmed:
+  vo libmpv, video 640x360"). Choosing Bass boost switched
+  the equalizer on, set the exact curve, and the status read
+  "Equalizer on. Preset: Bass boost. Preamp -2 decibels."
+  with no refusal note. Raising the 60 Hz band to 7 and the
+  preamp to -3 live turned the preset Custom; OK persisted
+  exactly `{"bands_db": [7.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0,
+  0.0, 0.0, 0.0], "enabled": true, "preamp_db": -3.0,
+  "preset": "Custom"}`. Previewing Rock, then Dance, and
+  cancelling restored the opening curve on reopen, with the
+  config file byte-identical across one cancel cycle.
+  Disabling persisted `enabled: false` with the curve kept.
+  After an app restart the persisted Custom curve was back
+  in the dialog and playback confirmed with no refusal
+  announcement. An engine probe against Homebrew libmpv set
+  the exact `af` lavfi string for that curve before load and
+  read it back from the `af` property, changed it live to
+  the Rock chain and read that back, then detached with an
+  empty string and read back empty, playback advancing
+  throughout.
+- Menu ids: Mute / Unmute flipped its menu check mark and
+  back while the audio track choice stayed on English
+  audio; Find Text in Recording Subtitles, Recording
+  Playback Speed and Normal speed opened no dialog and
+  changed no track. The v0.4.71 id collision is gone live,
+  not only in the unit test.
+- VLC: the first run announced the truth in the dialog
+  ("The basic player cannot apply it; it will apply with
+  VLC or MPV"), because a system VLC.app libVLC never
+  loaded from this app on macOS: it depends on
+  `@rpath/libvlccore.dylib` with no rpath of its own, and
+  its plugins are on no default search path, so instance
+  creation failed and every VLC-backend play fell back to
+  the basic player. Fixed in its own commit (preload the
+  sibling core library, derive `VLC_PLUGIN_PATH` from the
+  loaded candidate's layout, with a layout unit test).
+  After the fix, playback position advanced with the audio
+  track choice published, Bass boost applied with no
+  refusal note, a Soft preview cancelled back to Bass
+  boost, disabling read "Equalizer off.", and Flat stayed
+  enabled at all-zero gains (the detach path) and persisted
+  as such. A probe against the VLC.app library found all
+  six equalizer symbols, band count 10, and every
+  set-preamp, set-amp, set-equalizer and detach-NULL call
+  returned 0 while playing. One correction from that
+  probe: libVLC's actual band centres are 31.25, 62.5,
+  125, 250, 500, 1000, 2000, 4000, 8000 and 16000 Hz, not
+  the 60..16000 Hz labels above; the labels are the shared
+  curve labels both editions and the MPV chain use, and
+  relabelling is a Brandon/Tibor decision, not done here.
+- Equalizer sliders now use natural keys (own commit), so
+  Up/Right raise the gain on Windows instead of a native
+  trackbar lowering it for Up.
+- Gates rerun after both fixes: fmt clean; clippy
+  --locked --workspace --all-targets -D warnings clean;
+  cargo test --locked --workspace: 714 passed / 0 failed /
+  5 ignored (713 plus the plugins-layout test).
 
 ## Windows live check (pending)
 
@@ -89,6 +163,12 @@ both engines.
 
 ## Not covered
 
+- Mac Tab-only access to the sliders (see the Mac check):
+  VoiceOver adjustment works through the accessibility
+  actions, but a keyboard-only Mac user cannot Tab to a
+  slider in this dialog, or to the player volume/seek
+  sliders. Fixing that is a wxWidgets-level decision for
+  Brandon, not made in this slice.
 - Screen-reader behaviour itself (JAWS/NVDA announcements,
   slider value speech) was not driven here. Tibor's JAWS/NVDA
   pass and Hungarian review are the evidence for that layer,
