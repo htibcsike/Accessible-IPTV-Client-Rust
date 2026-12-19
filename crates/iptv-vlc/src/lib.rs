@@ -209,15 +209,63 @@ pub fn is_available() -> bool {
     load_library().is_ok()
 }
 
-fn load_library() -> Result<Library, String> {
+/// The core library libVLC depends on, beside it in every
+/// bundled or system layout.
+fn core_library_name() -> &'static str {
+    if cfg!(windows) {
+        "libvlccore.dll"
+    } else if cfg!(target_os = "macos") {
+        "libvlccore.dylib"
+    } else {
+        "libvlccore.so.9"
+    }
+}
+
+/// Load libVLC, preloading the sibling core library first when
+/// the candidate names a directory. A system VLC.app libVLC
+/// depends on `@rpath/libvlccore.dylib` and carries no rpath of
+/// its own (the VLC executable supplies it), so dlopening it
+/// from this app fails outright unless the core library is
+/// already loaded; the same preload covers a bundled pair
+/// whose loader search path does not include their folder.
+/// The preloaded handle and the winning candidate are
+/// returned beside libVLC: the handle stays loaded for the
+/// engine's lifetime, and the candidate names where its
+/// plugins live.
+fn load_library() -> Result<(Library, Option<Library>, String), String> {
     let mut last = String::new();
     for name in library_candidates() {
+        let core = std::path::Path::new(&name)
+            .parent()
+            .map(|dir| dir.join(core_library_name()))
+            .filter(|path| path.is_file())
+            .and_then(|path| unsafe { Library::new(&path) }.ok());
         match unsafe { Library::new(&name) } {
-            Ok(lib) => return Ok(lib),
+            Ok(lib) => return Ok((lib, core, name)),
             Err(error) => last = format!("{name}: {error}"),
         }
     }
     Err(format!("libVLC not found ({last})"))
+}
+
+/// The plugins folder for a loaded library candidate: beside
+/// the library in the bundled layout (`libvlc` and `plugins/`
+/// in the executable folder), or beside its folder in the
+/// VLC.app layout (`MacOS/lib/libvlc.dylib`,
+/// `MacOS/plugins`). Without it a system VLC.app libVLC
+/// creates no instance at all: its plugins are not on any
+/// default search path from another app.
+fn plugins_dir_for_library(candidate: &std::path::Path) -> Option<std::path::PathBuf> {
+    let dir = candidate.parent()?;
+    if dir.as_os_str().is_empty() {
+        return None;
+    }
+    let beside = dir.join("plugins");
+    if beside.is_dir() {
+        return Some(beside);
+    }
+    let above = dir.join("..").join("plugins");
+    above.is_dir().then_some(above)
 }
 
 struct Functions {
@@ -389,6 +437,9 @@ pub struct VlcEngine {
 
 struct EngineInner {
     _lib: Library,
+    /// The preloaded core library, kept loaded beside libVLC
+    /// (see `load_library`).
+    _core_lib: Option<Library>,
     instance: *mut c_void,
     player: *mut c_void,
     fns: Functions,
@@ -417,7 +468,7 @@ impl VlcEngine {
     // creation, then every function pointer in one table.
     #[allow(clippy::too_many_lines)]
     pub fn new() -> Result<Self, String> {
-        let lib = load_library()?;
+        let (lib, core_lib, candidate) = load_library()?;
         macro_rules! sym {
             ($name:expr, $ty:ty) => {
                 *unsafe { lib.get::<$ty>($name) }
@@ -431,8 +482,16 @@ impl VlcEngine {
         // passing it only logs "option --plugin-path no longer
         // exists" and it is ignored. VLC_PLUGIN_PATH is the
         // supported mechanism (Brandon's log, 2026-11-03).
-        if let Some(dir) = bundled_plugins_dir() {
-            std::env::set_var("VLC_PLUGIN_PATH", dir);
+        let bundled = bundled_plugins_dir();
+        let plugins = bundled
+            .clone()
+            .or_else(|| plugins_dir_for_library(std::path::Path::new(&candidate)));
+        if let Some(dir) = plugins {
+            // The bundled folder always wins; a derived system
+            // folder only fills in when nobody set the path.
+            if bundled.is_some() || std::env::var_os("VLC_PLUGIN_PATH").is_none() {
+                std::env::set_var("VLC_PLUGIN_PATH", dir);
+            }
         }
         let argv = INSTANCE_ARGS.map(std::ffi::CStr::as_ptr);
         let mut instance = unsafe { new_instance(3, argv.as_ptr()) };
@@ -573,6 +632,7 @@ impl VlcEngine {
         Ok(Self {
             inner: std::sync::Arc::new(EngineInner {
                 _lib: lib,
+                _core_lib: core_lib,
                 instance,
                 player,
                 fns,
@@ -1066,7 +1126,7 @@ impl Drop for EngineInner {
 
 #[cfg(test)]
 mod tests {
-    use super::{candidates_from, map_state, plugins_dir_in, VlcState};
+    use super::{candidates_from, map_state, plugins_dir_for_library, plugins_dir_in, VlcState};
 
     #[test]
     fn bundled_plugins_dir_found_only_when_shipped() {
@@ -1081,6 +1141,32 @@ mod tests {
             plugins_dir_in(&base),
             Some(base.join("plugins")),
             "the shipped plugins folder is the one libVLC must use"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn plugins_dir_found_in_bundled_and_vlc_app_layouts() {
+        let base =
+            std::env::temp_dir().join(format!("iptv-vlc-layout-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        // Bundled layout: library and plugins/ in one folder.
+        std::fs::create_dir_all(base.join("plugins")).unwrap();
+        assert_eq!(
+            plugins_dir_for_library(&base.join("libvlc.dylib")),
+            Some(base.join("plugins"))
+        );
+        // VLC.app layout: MacOS/lib/libvlc.dylib, MacOS/plugins.
+        std::fs::create_dir_all(base.join("MacOS/lib")).unwrap();
+        std::fs::create_dir_all(base.join("MacOS/plugins")).unwrap();
+        assert_eq!(
+            plugins_dir_for_library(&base.join("MacOS/lib/libvlc.dylib")),
+            Some(base.join("MacOS/lib/../plugins"))
+        );
+        // A bare system name has no folder to derive from.
+        assert_eq!(
+            plugins_dir_for_library(std::path::Path::new("libvlc.dylib")),
+            None
         );
         let _ = std::fs::remove_dir_all(&base);
     }
