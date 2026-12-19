@@ -50,6 +50,7 @@ pub mod dvr;
 pub mod epg;
 pub mod epgstore;
 pub mod episode_continuation;
+pub mod equalizer;
 pub mod exit_guard;
 pub mod favorite_collections;
 pub mod favorites;

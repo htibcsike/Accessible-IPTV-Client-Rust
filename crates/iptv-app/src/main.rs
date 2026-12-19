@@ -942,7 +942,7 @@ type VlcLoadReply = std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>
 /// if it had to create one; on failure, the classified
 /// load error.
 type MpvLoadReply = std::sync::Arc<
-    std::sync::Mutex<Option<Result<Option<iptv_mpv::MpvEngine>, iptv_mpv::MpvLoadError>>>,
+    std::sync::Mutex<Option<Result<(Option<iptv_mpv::MpvEngine>, bool), iptv_mpv::MpvLoadError>>>,
 >;
 
 /// A subtitle file load's result slot (P09): (generation,
@@ -1005,6 +1005,10 @@ struct PlayerState {
     /// (session generation, reply).
     mpv_load_reply: Option<(u64, MpvLoadReply)>,
     mpv_active: bool,
+    /// The equalizer settings the next MPV load applies on its
+    /// worker (the dialog and every play refresh it from the
+    /// config; the worker has no config access).
+    equalizer: iptv_core::equalizer::EqualizerSettings,
     /// Whether the queued MPV stop has landed (provider
     /// connection accounting, the `vlc_stop_done` twin).
     mpv_stop_done: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
@@ -1222,6 +1226,7 @@ impl Default for PlayerState {
             mpv_ops: None,
             mpv_load_reply: None,
             mpv_active: false,
+            equalizer: iptv_core::equalizer::EqualizerSettings::default(),
             mpv_stop_done: None,
             mpv_frame: None,
             mpv_frame_pixels: Vec::new(),
@@ -13523,6 +13528,7 @@ enum MpvOp {
         surface: iptv_mpv::MpvSurface,
         url: String,
         headers: iptv_core::playback::StreamHeaders,
+        equalizer: iptv_core::equalizer::EqualizerSettings,
         reply: MpvLoadReply,
     },
     Stop {
@@ -13541,12 +13547,25 @@ fn spawn_mpv_ops() -> std::sync::mpsc::Sender<MpvOp> {
                     surface,
                     url,
                     headers,
+                    equalizer,
                     reply,
                 } => {
+                    // The equalizer goes on before the load: the
+                    // `af` chain persists across loads, and a
+                    // refusal is reported beside the load result
+                    // rather than failing playback over it.
                     let result = match engine {
-                        Some(engine) => engine.play_url(&url, &headers).map(|()| None),
+                        Some(engine) => {
+                            let applied = engine.set_equalizer(&equalizer);
+                            engine.play_url(&url, &headers).map(|()| (None, applied))
+                        }
                         None => match iptv_mpv::MpvEngine::new(surface) {
-                            Ok(engine) => engine.play_url(&url, &headers).map(|()| Some(engine)),
+                            Ok(engine) => {
+                                let applied = engine.set_equalizer(&equalizer);
+                                engine
+                                    .play_url(&url, &headers)
+                                    .map(|()| (Some(engine), applied))
+                            }
                             Err(error) => Err(error),
                         },
                     };
@@ -13715,12 +13734,14 @@ fn queue_mpv_load(player: &Rc<RefCell<PlayerState>>, request: &PlaybackRequest) 
         }
         return true;
     }
+    let equalizer = player.borrow().equalizer.clone();
     let sent = sender
         .send(MpvOp::Load {
             engine,
             surface,
             url: request.url.clone(),
             headers: request.headers.clone(),
+            equalizer,
             reply,
         })
         .is_ok();
@@ -13781,9 +13802,17 @@ fn deliver_mpv_load(player: &Rc<RefCell<PlayerState>>, persist: &Persist, status
         return; // superseded or stopped while loading
     }
     match result {
-        Ok(created) => {
+        Ok((created, equalizer_applied)) => {
             if let Some(engine) = created {
                 player.borrow_mut().mpv = Some(engine);
+            }
+            if !equalizer_applied {
+                player_status(
+                    status,
+                    persist,
+                    "MPV could not apply the equalizer settings; playback continues without them.",
+                    1,
+                );
             }
         }
         Err(error) => {
@@ -13867,6 +13896,7 @@ fn play_builtin(
 ) {
     ensure_player_window(player, persist, status);
     player.borrow_mut().last_played_url.clone_from(&request.url);
+    player.borrow_mut().equalizer = equalizer_settings(persist);
     // Spec 0008: the saved engine choice routes the whole
     // play. An MPV play never waits for libVLC to settle
     // and never parks in pending_play; the libVLC path
@@ -14008,6 +14038,10 @@ fn play_builtin(
     let Some(win) = state.window.clone() else {
         return;
     };
+    // Announced after the session announcement below, so a
+    // refused or unsupported equalizer is never silent and
+    // never clobbered by it.
+    let mut equalizer_result = None;
     if let EngineAction::Load(load) = action {
         state.vlc_active = false;
         if backend == PlayerBackend::Mpv {
@@ -14050,11 +14084,14 @@ fn play_builtin(
                 state.watchdog.reset();
                 drop(state);
                 apply_saved_audio_device(player, persist);
+                equalizer_result = Some(apply_saved_equalizer(player, persist));
                 state = player.borrow_mut();
             }
             if !via_vlc {
                 win.media.load_uri(&load.url);
                 win.media.play();
+                equalizer_result =
+                    Some((equalizer_settings(persist), EqualizerOutcome::BasicPlayer));
             }
         }
     }
@@ -14068,6 +14105,23 @@ fn play_builtin(
         win.frame.show(true);
     }
     player_status(status, persist, &state.session.announcement(), 2);
+    if let Some((settings, outcome)) = &equalizer_result {
+        if settings.is_active()
+            && matches!(
+                outcome,
+                EqualizerOutcome::BasicPlayer
+                    | EqualizerOutcome::Unsupported
+                    | EqualizerOutcome::Refused
+            )
+        {
+            player_status(
+                status,
+                persist,
+                &equalizer_announcement(settings, *outcome),
+                1,
+            );
+        }
+    }
     if !state.vlc_active && state.engine != ActiveEngine::Mpv {
         if let Some(error) = &state.vlc_error {
             status.set_label(&trf(
@@ -14617,6 +14671,10 @@ const PM_GO_TO_TIME: i32 = 5464;
 const PM_MEDIA_TIME: i32 = 5465;
 const PM_ADD_BOOKMARK: i32 = 5466;
 const PM_BOOKMARKS: i32 = 5467;
+// Outside the dynamic PM_TRACK_BASE..+40 and PM_SUB_BASE..+41
+// ranges dispatch checks first; an id inside either would be
+// read as a track selection and never reach its match arm.
+const PM_EQUALIZER: i32 = 5380;
 const PM_TRACK_BASE: i32 = 5340;
 const PM_SUB_BASE: i32 = 5400;
 
@@ -14840,6 +14898,7 @@ fn build_playback_menu(
         "",
         ItemKind::Normal,
     );
+    menu_add(&menu, PM_EQUALIZER, "E&qualizer...", "", ItemKind::Normal);
     menu.append_separator();
     menu_add(
         &menu,
@@ -15007,6 +15066,7 @@ fn dispatch_player_menu(
             }
         }
         PM_AUDIO_DEVICE => prompt_audio_device(player, win.frame, persist, status),
+        PM_EQUALIZER => prompt_equalizer(player, win.frame, persist, status),
         PM_LOAD_SUBS => prompt_subtitle_file(player, win.frame, persist, status),
         PM_READ_EMBEDDED => prompt_read_embedded(player, persist, status),
         PM_SPEAK_SUBS => {
@@ -15458,6 +15518,380 @@ fn prompt_audio_device(
     });
     cancel.on_click(move |_| dialog_frame.hide());
     dialog_frame.show(true);
+}
+
+/// The persisted equalizer settings.
+fn equalizer_settings(persist: &Persist) -> iptv_core::equalizer::EqualizerSettings {
+    iptv_core::equalizer::EqualizerSettings::from_config_value(
+        persist
+            .config
+            .borrow()
+            .value(iptv_core::equalizer::CONFIG_KEY),
+    )
+}
+
+/// What applying the equalizer to the current engine did, so
+/// the dialog can announce the truth instead of a blanket
+/// success (no silent failure).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EqualizerOutcome {
+    /// Set on the live engine (VLC or MPV).
+    Applied,
+    /// Saved; MPV applies it at the next load, when its engine
+    /// exists.
+    AppliesAtNextLoad,
+    /// The basic player (`MediaCtrl` fallback) has no equalizer.
+    BasicPlayer,
+    /// The loaded libVLC has no equalizer entry points.
+    Unsupported,
+    /// The engine refused the settings.
+    Refused,
+}
+
+/// Apply settings to whichever engine owns playback now, and
+/// remember them for the next MPV load. VLC's equalizer is
+/// persistent on the player, so applying before a load and
+/// applying live are the same call there too.
+fn apply_equalizer(
+    player: &Rc<RefCell<PlayerState>>,
+    persist: &Persist,
+    settings: &iptv_core::equalizer::EqualizerSettings,
+) -> EqualizerOutcome {
+    let mut state = player.borrow_mut();
+    state.equalizer.clone_from(settings);
+    if state.engine == ActiveEngine::Mpv || state.mpv_active {
+        return match &state.mpv {
+            Some(engine) => {
+                if engine.set_equalizer(settings) {
+                    EqualizerOutcome::Applied
+                } else {
+                    EqualizerOutcome::Refused
+                }
+            }
+            None => EqualizerOutcome::AppliesAtNextLoad,
+        };
+    }
+    if let Some(engine) = &state.vlc {
+        if !engine.equalizer_supported() {
+            return EqualizerOutcome::Unsupported;
+        }
+        return if engine.set_equalizer(settings) {
+            EqualizerOutcome::Applied
+        } else {
+            EqualizerOutcome::Refused
+        };
+    }
+    // No engine yet: the saved backend decides what to promise.
+    if persist.config.borrow().player_backend() == PlayerBackend::Mpv {
+        EqualizerOutcome::AppliesAtNextLoad
+    } else {
+        EqualizerOutcome::BasicPlayer
+    }
+}
+
+/// Apply the persisted equalizer at a VLC play start, beside
+/// the saved audio device. libVLC keeps it across loads, so
+/// this only has to land once per engine; doing it per play
+/// also covers an engine recreated after a failure.
+fn apply_saved_equalizer(
+    player: &Rc<RefCell<PlayerState>>,
+    persist: &Persist,
+) -> (iptv_core::equalizer::EqualizerSettings, EqualizerOutcome) {
+    let settings = equalizer_settings(persist);
+    let outcome = apply_equalizer(player, persist, &settings);
+    (settings, outcome)
+}
+
+/// The spoken summary of a settings value and its outcome.
+fn equalizer_announcement(
+    settings: &iptv_core::equalizer::EqualizerSettings,
+    outcome: EqualizerOutcome,
+) -> String {
+    let mut text = if settings.enabled {
+        trf(
+            "Equalizer on. Preset: {preset}. Preamp {preamp} decibels.",
+            &[
+                ("preset", &tr(&settings.preset)),
+                ("preamp", &format!("{:.0}", settings.preamp_db)),
+            ],
+        )
+    } else {
+        tr("Equalizer off.")
+    };
+    let note = match outcome {
+        EqualizerOutcome::Applied => "",
+        EqualizerOutcome::AppliesAtNextLoad => " It will apply when MPV playback starts.",
+        EqualizerOutcome::BasicPlayer => {
+            " The basic player cannot apply it; it will apply with VLC or MPV."
+        }
+        EqualizerOutcome::Unsupported => {
+            " This libVLC does not support an equalizer; the settings are saved but will not sound."
+        }
+        EqualizerOutcome::Refused => {
+            " The player refused the equalizer settings; they are saved but not applied."
+        }
+    };
+    if !note.is_empty() {
+        text.push(' ');
+        text.push_str(&tr(note.trim_start()));
+    }
+    text
+}
+
+/// One gain slider's spoken name, value included, so landing
+/// on it (or moving it) announces both: "60 Hz band, 6
+/// decibels".
+fn equalizer_slider_label(name: &str, gain_db: i32) -> String {
+    trf(
+        "{name}, {gain} decibels",
+        &[("name", name), ("gain", &gain_db.to_string())],
+    )
+}
+
+/// The Equalizer dialog: an enable switch, a preset choice,
+/// a preamp slider and ten band sliders, every one a native
+/// keyboard-operable control with a spoken name and value.
+/// Changes preview live on the playing engine; OK persists,
+/// Cancel (and Escape) restores the settings the dialog
+/// opened with, live as well as saved.
+#[allow(clippy::too_many_lines)] // one dialog's construction and wiring
+fn prompt_equalizer(
+    player: &Rc<RefCell<PlayerState>>,
+    frame: Frame,
+    persist: &Persist,
+    status: Status,
+) {
+    use iptv_core::equalizer::{band_label, EqualizerSettings, BAND_FREQUENCIES_HZ, PRESETS};
+    let original = equalizer_settings(persist);
+    let working = Rc::new(RefCell::new(original.clone()));
+    let dialog = Dialog::builder(&frame, &tr("Equalizer"))
+        .with_size(520, 680)
+        .build();
+    dialog.set_accessibility_label(&tr("Equalizer"));
+    bind_escape_cancel(dialog);
+    let panel = Panel::builder(&dialog).build();
+    let sizer = BoxSizer::builder(Orientation::Vertical).build();
+
+    let enabled = CheckBox::builder(&panel)
+        .with_label(&tr("Enable equalizer"))
+        .build();
+    enabled.set_accessibility_label(&tr("Enable equalizer"));
+    enabled.set_value(original.enabled);
+    sizer.add(&enabled, 0, SizerFlag::All, 8);
+
+    let preset_label = StaticText::builder(&panel)
+        .with_label(&tr("Preset"))
+        .build();
+    sizer.add(&preset_label, 0, SizerFlag::All, 8);
+    let preset_choice = Choice::builder(&panel).build();
+    for preset in PRESETS {
+        preset_choice.append(&tr(preset.name));
+    }
+    preset_choice.append(&tr(iptv_core::equalizer::CUSTOM_PRESET));
+    preset_choice.set_accessibility_label(&tr("Preset"));
+    sizer.add(&preset_choice, 0, SizerFlag::Expand | SizerFlag::All, 8);
+
+    let make_slider = |panel: &Panel, sizer: &BoxSizer, name: &str, gain: f32| -> Slider {
+        let caption = StaticText::builder(panel).with_label(name).build();
+        sizer.add(&caption, 0, SizerFlag::All, 4);
+        let slider = Slider::builder(panel).build();
+        slider.set_range(-20, 20);
+        #[allow(clippy::cast_possible_truncation)] // whole dB by design
+        let value = gain as i32;
+        slider.set_value(value);
+        slider.set_accessibility_label(&equalizer_slider_label(name, value));
+        sizer.add(&slider, 0, SizerFlag::Expand | SizerFlag::All, 4);
+        slider
+    };
+    let preamp_name = tr("Preamp");
+    let preamp_slider = make_slider(&panel, &sizer, &preamp_name, original.preamp_db);
+    let band_names: Vec<String> = BAND_FREQUENCIES_HZ
+        .iter()
+        .map(|frequency| trf("{band} band", &[("band", &band_label(*frequency))]))
+        .collect();
+    let band_sliders: Vec<Slider> = band_names
+        .iter()
+        .zip(original.bands_db.iter())
+        .map(|(name, gain)| make_slider(&panel, &sizer, name, *gain))
+        .collect();
+
+    let dialog_status = StaticText::builder(&panel)
+        .with_label(&tr(
+            "Arrow keys adjust the focused slider by one decibel. Changes preview while you listen.",
+        ))
+        .build();
+    dialog_status.set_accessibility_label(&tr("Equalizer status"));
+    sizer.add(&dialog_status, 0, SizerFlag::All, 8);
+
+    let buttons = BoxSizer::builder(Orientation::Horizontal).build();
+    let reset = Button::builder(&panel).with_label(&tr("&Reset")).build();
+    reset.set_accessibility_label(&tr("Reset"));
+    let ok = Button::builder(&panel).with_label("&OK").build();
+    ok.set_accessibility_label(&tr("OK"));
+    let cancel = Button::builder(&panel).with_label("&Cancel").build();
+    cancel.set_accessibility_label(&tr("Cancel"));
+    buttons.add(&reset, 0, SizerFlag::All, 4);
+    buttons.add(&ok, 0, SizerFlag::All, 4);
+    buttons.add(&cancel, 0, SizerFlag::All, 4);
+    sizer.add_sizer(&buttons, 0, SizerFlag::Expand, 0);
+    panel.set_sizer(sizer, true);
+
+    // Reflect the working settings on every control and preview
+    // them on the live engine, announcing any refusal in the
+    // dialog instead of failing silently. The opening sync
+    // keeps the help text unless the outcome needs saying.
+    let last_outcome = Rc::new(std::cell::Cell::new(None::<EqualizerOutcome>));
+    let sync = {
+        let working = Rc::clone(&working);
+        let player = Rc::clone(player);
+        let persist = persist.clone();
+        let band_sliders = band_sliders.clone();
+        let band_names = band_names.clone();
+        let preamp_name = preamp_name.clone();
+        let last_outcome = Rc::clone(&last_outcome);
+        move |announce: bool| {
+            let settings = working.borrow().clone();
+            enabled.set_value(settings.enabled);
+            let preset_index = PRESETS
+                .iter()
+                .position(|preset| preset.name == settings.preset)
+                .unwrap_or(PRESETS.len());
+            preset_choice.set_selection(u32::try_from(preset_index).unwrap_or(0));
+            #[allow(clippy::cast_possible_truncation)] // whole dB by design
+            {
+                preamp_slider.set_value(settings.preamp_db as i32);
+                preamp_slider.set_accessibility_label(&equalizer_slider_label(
+                    &preamp_name,
+                    settings.preamp_db as i32,
+                ));
+                for ((slider, name), gain) in band_sliders
+                    .iter()
+                    .zip(band_names.iter())
+                    .zip(settings.bands_db.iter())
+                {
+                    slider.set_value(*gain as i32);
+                    slider.set_accessibility_label(&equalizer_slider_label(name, *gain as i32));
+                }
+            }
+            let outcome = apply_equalizer(&player, &persist, &settings);
+            let needs_saying = matches!(
+                outcome,
+                EqualizerOutcome::BasicPlayer
+                    | EqualizerOutcome::Unsupported
+                    | EqualizerOutcome::Refused
+            );
+            if announce || needs_saying {
+                let text = equalizer_announcement(&settings, outcome);
+                dialog_status.set_label(&text);
+                // A refusal speaks once per outcome change, not
+                // on every slider tick, and never silently.
+                if needs_saying && last_outcome.get() != Some(outcome) {
+                    live_region::announce_with_priority(
+                        dialog_status,
+                        &text,
+                        live_region::Priority::Medium,
+                    );
+                }
+            }
+            last_outcome.set(Some(outcome));
+        }
+    };
+    sync(false);
+
+    {
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        enabled.bind_internal(EventType::CHECKBOX, move |_| {
+            working.borrow_mut().enabled = enabled.get_value();
+            sync(true);
+        });
+    }
+    {
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        preset_choice.bind_internal(EventType::COMMAND_CHOICE_SELECTED, move |_| {
+            let Some(index) = preset_choice.get_selection() else {
+                return;
+            };
+            if usize::try_from(index).unwrap_or(usize::MAX) >= PRESETS.len() {
+                // Custom is a state, not a curve: put the choice
+                // back on the preset the sliders actually show.
+                sync(true);
+                return;
+            }
+            if let Some(preset) = PRESETS.get(usize::try_from(index).unwrap_or(usize::MAX)) {
+                let mut settings = working.borrow_mut();
+                *settings = settings.from_preset(preset);
+                // Choosing a preset means wanting to hear it.
+                settings.enabled = true;
+                drop(settings);
+                sync(true);
+            }
+        });
+    }
+    {
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        preamp_slider.bind_internal(EventType::SLIDER, move |_| {
+            let mut settings = working.borrow_mut();
+            #[allow(clippy::cast_precision_loss)] // whole dB slider
+            {
+                settings.preamp_db = preamp_slider.get_value() as f32;
+            }
+            settings.refresh_preset_name();
+            drop(settings);
+            sync(true);
+        });
+    }
+    for (index, slider) in band_sliders.iter().enumerate() {
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        let slider = *slider;
+        slider.bind_internal(EventType::SLIDER, move |_| {
+            let mut settings = working.borrow_mut();
+            #[allow(clippy::cast_precision_loss)] // whole dB slider
+            {
+                settings.bands_db[index] = slider.get_value() as f32;
+            }
+            settings.refresh_preset_name();
+            drop(settings);
+            sync(true);
+        });
+    }
+    {
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        reset.on_click(move |_| {
+            let mut settings = working.borrow_mut();
+            *settings = EqualizerSettings {
+                enabled: settings.enabled,
+                ..EqualizerSettings::default()
+            };
+            drop(settings);
+            sync(true);
+        });
+    }
+    let dialog_ok = dialog;
+    ok.on_click(move |_| dialog_ok.end_modal(ID_OK));
+    let dialog_cancel = dialog;
+    cancel.on_click(move |_| dialog_cancel.end_modal(ID_CANCEL));
+
+    enabled.set_focus();
+    if dialog.show_modal_tracked() == ID_OK {
+        let settings = working.borrow().clone();
+        persist.set_and_save(iptv_core::equalizer::CONFIG_KEY, settings.to_config_value());
+        let outcome = apply_equalizer(player, persist, &settings);
+        player_status(
+            status,
+            persist,
+            &equalizer_announcement(&settings, outcome),
+            2,
+        );
+    } else {
+        // Cancel restores the opening settings on the live
+        // engine; nothing was saved.
+        let _ = apply_equalizer(player, persist, &original);
+    }
 }
 
 /// Select an audio track by Choice index (the Choice and the

@@ -17,6 +17,7 @@ use std::ffi::{c_char, c_int, c_void, CString};
 
 use libloading::Library;
 
+use iptv_core::equalizer::EqualizerSettings;
 use iptv_core::playback::{AvCounters, StreamHeaders};
 
 type NewFn = unsafe extern "C" fn(c_int, *const *const c_char) -> *mut c_void;
@@ -57,6 +58,12 @@ type FullChaptersFn =
 type ChapterReleaseFn = unsafe extern "C" fn(*mut *mut ChapterDescription, c_int);
 type SetChapterFn = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
 type GetChapterFn = unsafe extern "C" fn(*mut c_void) -> c_int;
+type EqualizerNewFn = unsafe extern "C" fn() -> *mut c_void;
+type EqualizerReleaseFn = unsafe extern "C" fn(*mut c_void);
+type EqualizerSetPreampFn = unsafe extern "C" fn(*mut c_void, f32) -> c_int;
+type EqualizerSetAmpFn = unsafe extern "C" fn(*mut c_void, f32, u32) -> c_int;
+type EqualizerBandCountFn = unsafe extern "C" fn() -> u32;
+type PlayerSetEqualizerFn = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int;
 
 /// `libvlc_media_stats_t` (field order per libvlc headers). libVLC
 /// writes the whole struct: a missing field overruns the stack.
@@ -252,6 +259,12 @@ struct Functions {
     chapter_descriptions_release: ChapterReleaseFn,
     set_chapter: Option<SetChapterFn>,
     get_chapter: Option<GetChapterFn>,
+    equalizer_new: Option<EqualizerNewFn>,
+    equalizer_release: Option<EqualizerReleaseFn>,
+    equalizer_set_preamp: Option<EqualizerSetPreampFn>,
+    equalizer_set_amp: Option<EqualizerSetAmpFn>,
+    equalizer_band_count: Option<EqualizerBandCountFn>,
+    player_set_equalizer: Option<PlayerSetEqualizerFn>,
 }
 
 /// The per-load media options the core's cache plan decides
@@ -379,6 +392,12 @@ struct EngineInner {
     instance: *mut c_void,
     player: *mut c_void,
     fns: Functions,
+    /// The equalizer handle currently set on the player, kept
+    /// alive for as long as it is set: libVLC documents the
+    /// settings as persistent, but keeping our handle until
+    /// the next set (or drop) is correct under either reading
+    /// of who owns it.
+    equalizer: std::sync::Mutex<Option<usize>>,
 }
 
 unsafe impl Send for EngineInner {}
@@ -522,6 +541,34 @@ impl VlcEngine {
             get_chapter: unsafe { lib.get::<GetChapterFn>(b"libvlc_media_player_get_chapter") }
                 .ok()
                 .map(|s| *s),
+            equalizer_new: unsafe { lib.get::<EqualizerNewFn>(b"libvlc_audio_equalizer_new") }
+                .ok()
+                .map(|s| *s),
+            equalizer_release: unsafe {
+                lib.get::<EqualizerReleaseFn>(b"libvlc_audio_equalizer_release")
+            }
+            .ok()
+            .map(|s| *s),
+            equalizer_set_preamp: unsafe {
+                lib.get::<EqualizerSetPreampFn>(b"libvlc_audio_equalizer_set_preamp")
+            }
+            .ok()
+            .map(|s| *s),
+            equalizer_set_amp: unsafe {
+                lib.get::<EqualizerSetAmpFn>(b"libvlc_audio_equalizer_set_amp_at_index")
+            }
+            .ok()
+            .map(|s| *s),
+            equalizer_band_count: unsafe {
+                lib.get::<EqualizerBandCountFn>(b"libvlc_audio_equalizer_get_band_count")
+            }
+            .ok()
+            .map(|s| *s),
+            player_set_equalizer: unsafe {
+                lib.get::<PlayerSetEqualizerFn>(b"libvlc_media_player_set_equalizer")
+            }
+            .ok()
+            .map(|s| *s),
         };
         Ok(Self {
             inner: std::sync::Arc::new(EngineInner {
@@ -529,6 +576,7 @@ impl VlcEngine {
                 instance,
                 player,
                 fns,
+                equalizer: std::sync::Mutex::new(None),
             }),
         })
     }
@@ -861,6 +909,92 @@ impl VlcEngine {
         code == 0
     }
 
+    /// Whether this libVLC carries the equalizer entry points
+    /// (2.1 and later; every bundled copy does). The caller
+    /// announces the lack instead of silently saving a curve
+    /// that never sounds.
+    #[must_use]
+    pub fn equalizer_supported(&self) -> bool {
+        self.inner.fns.equalizer_new.is_some()
+            && self.inner.fns.equalizer_release.is_some()
+            && self.inner.fns.equalizer_set_preamp.is_some()
+            && self.inner.fns.equalizer_set_amp.is_some()
+            && self.inner.fns.player_set_equalizer.is_some()
+    }
+
+    /// Apply the equalizer settings to the player. Disabled or
+    /// flat settings detach the equalizer (NULL), so a flat
+    /// curve inserts no filter. The settings are persistent in
+    /// libVLC: they apply to the current media and to every
+    /// later load on this player, playing or not. False when
+    /// the entry points are missing or libVLC refuses, so the
+    /// caller can say so instead of claiming success.
+    pub fn set_equalizer(&self, settings: &EqualizerSettings) -> bool {
+        // Clamped whole-decibel gains only, whatever the
+        // caller handed in (the config path already sanitizes).
+        let mut sanitized = settings.clone();
+        sanitized.sanitize();
+        let settings = &sanitized;
+        let fns = &self.inner.fns;
+        let (Some(new), Some(release), Some(set_preamp), Some(set_amp), Some(set_equalizer)) = (
+            fns.equalizer_new,
+            fns.equalizer_release,
+            fns.equalizer_set_preamp,
+            fns.equalizer_set_amp,
+            fns.player_set_equalizer,
+        ) else {
+            return false;
+        };
+        let Ok(mut held) = self.inner.equalizer.lock() else {
+            return false;
+        };
+        if !settings.is_active() {
+            let code = unsafe { set_equalizer(self.inner.player, std::ptr::null_mut()) };
+            if let Some(previous) = held.take() {
+                unsafe { release(previous as *mut c_void) };
+            }
+            return code == 0;
+        }
+        let equalizer = unsafe { new() };
+        if equalizer.is_null() {
+            return false;
+        }
+        let band_count = fns
+            .equalizer_band_count
+            .map_or(10, |count| unsafe { count() });
+        if band_count < 10 {
+            // A short band list would apply only part of the
+            // curve; refuse whole so the caller announces it
+            // instead of silently sounding different.
+            unsafe { release(equalizer) };
+            return false;
+        }
+        let mut ok = unsafe { set_preamp(equalizer, settings.preamp_db) } == 0;
+        for (index, gain) in settings.bands_db.iter().enumerate() {
+            let Ok(band) = u32::try_from(index) else {
+                ok = false;
+                break;
+            };
+            if band >= band_count {
+                break;
+            }
+            if unsafe { set_amp(equalizer, *gain, band) } != 0 {
+                ok = false;
+            }
+        }
+        if ok {
+            ok = unsafe { set_equalizer(self.inner.player, equalizer) } == 0;
+        }
+        if ok {
+            if let Some(previous) = held.replace(equalizer as usize) {
+                unsafe { release(previous as *mut c_void) };
+            }
+        } else {
+            unsafe { release(equalizer) };
+        }
+        ok
+    }
+
     /// The full chapter descriptions of the current title (C6,
     /// Python's `recording_media.chapters`): (index, start in
     /// milliseconds, name) rows, copied before the native array
@@ -914,6 +1048,17 @@ impl Drop for EngineInner {
     fn drop(&mut self) {
         unsafe {
             (self.fns.player_release)(self.player);
+        }
+        // The equalizer handle outlives the player it was set
+        // on (libVLC may hold the pointer until the player
+        // dies) and is released before the instance, while
+        // the library is still loaded.
+        if let (Some(release), Ok(mut held)) = (self.fns.equalizer_release, self.equalizer.lock()) {
+            if let Some(equalizer) = held.take() {
+                unsafe { release(equalizer as *mut c_void) };
+            }
+        }
+        unsafe {
             (self.fns.release)(self.instance);
         }
     }

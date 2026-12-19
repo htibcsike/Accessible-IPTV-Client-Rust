@@ -35,6 +35,7 @@ use std::sync::{Arc, Mutex};
 
 use libloading::Library;
 
+use iptv_core::equalizer::EqualizerSettings;
 use iptv_core::playback::{StreamHeaders, DEFAULT_PLAYER_ACCEPT, DEFAULT_PLAYER_USER_AGENT};
 
 type CreateFn = unsafe extern "C" fn() -> *mut c_void;
@@ -1345,6 +1346,17 @@ impl MpvEngine {
     /// Set the mute state; whether libmpv accepted it.
     pub fn set_mute(&self, muted: bool) -> bool {
         self.set_string_property("mute", if muted { "yes" } else { "no" }) == 0
+    }
+
+    /// Apply the equalizer settings through the `af` filter
+    /// chain. Disabled or flat settings clear the chain. The
+    /// property persists across loads, so applying before a
+    /// load and applying live during playback are the same
+    /// call. This replaces the whole `af` chain; the app sets
+    /// no other audio filters. False when libmpv refuses, so
+    /// the caller can announce it instead of claiming success.
+    pub fn set_equalizer(&self, settings: &EqualizerSettings) -> bool {
+        self.set_string_property("af", &settings.mpv_filter()) == 0
     }
 
     /// Seek to an absolute position in milliseconds (the resume
