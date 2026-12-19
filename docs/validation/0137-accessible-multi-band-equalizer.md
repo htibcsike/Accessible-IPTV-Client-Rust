@@ -70,17 +70,42 @@ accessibility tree.
   Preset popup, Preamp and ten band sliders whose
   descriptions carry name and value ("60 Hz band,
   6 decibels"), the status line, and Reset / OK / Cancel all
-  present. Tab moves Enable to Preset and Shift-Tab wraps
-  Cancel, OK, Reset, but the sliders do not take keyboard
-  focus on macOS (wx/NSSlider: even `set_focus` on a slider
-  falls back to the checkbox; the player volume and seek
-  sliders behave the same, so this is pre-existing, not an
-  equalizer regression). Accessibility increment/decrement
-  adjust a slider by 2 decibels (a twentieth of the range)
-  and update its spoken name and the status line; setting
-  the accessibility value is exact. VoiceOver adjustment
-  therefore works; Tab-only slider access on Mac does not,
-  and needs a decision (see Not covered).
+  present. The first Mac check found Tab stuck on Preset:
+  the sliders do not take keyboard focus on macOS
+  (wx/NSSlider: even `set_focus` on a slider falls back to
+  the checkbox), and accessibility increment/decrement
+  adjust a slider by 2 decibels (a twentieth of the range).
+  Fixed before release, mirroring the Python edition
+  (2ddf484d): the dialog owns Tab/Shift-Tab with an explicit
+  focus ring (Enable, Preset, Preamp, the ten bands, Reset,
+  OK, Cancel, wrapping both ways), focuses sliders through
+  Cocoa `makeFirstResponder:` on macOS (typed
+  `objc_msgSend` aliases; a variadic call puts the argument
+  on the stack on arm64 and killed the app on the first Tab
+  to a slider, found live and fixed), and steps arrows by
+  one decibel (PageUp/PageDown five, Home/End to the ends)
+  on every platform, feeding the same preview/status
+  handlers. Live re-check on the release build, scratch
+  `HOME`, VLC backend, dialog driven by real key codes
+  through the accessibility tree: 16 Tabs walked the full
+  ring back to Enable, Shift-Tab from Enable wrapped to
+  Cancel then OK, Tab wrapped forward to Enable again;
+  Preamp Right/Up/Left stepped 0, 1, 2, 1, PageUp/PageDown
+  6 then 1, Home -20, End 20, Down 19, 60 Hz Right 1, with
+  the preset turning Custom and the status line following;
+  Escape after a previewed change left the config file
+  byte-identical (MD5 `56efe8b53523c933d4e71cdc5d52c4b5`
+  before and after, playback paused so the bookmark save
+  could not move it) and reopening showed Flat at zero;
+  a keyboard-only OK (Preamp Right twice, 60 Hz Right
+  once, Tab to OK, Space) persisted exactly
+  `{"bands_db": [1.0, 0.0, ...], "enabled": true,
+  "preamp_db": 2.0, "preset": "Custom"}`. Escape cancels
+  from Enable, Preset and the sliders; after arrow keys on
+  the Preset popup the first Escape closes the popup menu
+  (native), the second cancels. The player volume and seek
+  sliders still do not take Tab focus on macOS; that is
+  pre-existing, outside this dialog, and unchanged.
 - MPV: the log confirmed playback ("MPV playback confirmed:
   vo libmpv, video 640x360"). Choosing Bass boost switched
   the equalizer on, set the exact curve, and the status read
@@ -137,7 +162,10 @@ accessibility tree.
 - Gates rerun after both fixes: fmt clean; clippy
   --locked --workspace --all-targets -D warnings clean;
   cargo test --locked --workspace: 714 passed / 0 failed /
-  5 ignored (713 plus the plugins-layout test).
+  5 ignored (713 plus the plugins-layout test). Rerun again
+  after the keyboard fix: fmt and clippy clean, 715 passed
+  / 0 failed / 5 ignored (714 plus the slider-key step
+  test).
 
 ## Windows live check (2026-12-19, DeskNasBox)
 
@@ -227,12 +255,13 @@ automated checks, 0 failures, across both engines.
 
 ## Not covered
 
-- Mac Tab-only access to the sliders (see the Mac check):
-  VoiceOver adjustment works through the accessibility
-  actions, but a keyboard-only Mac user cannot Tab to a
-  slider in this dialog, or to the player volume/seek
-  sliders. Fixing that is a wxWidgets-level decision for
-  Brandon, not made in this slice.
+- Mac Tab access to the player volume/seek sliders: the
+  equalizer dialog's sliders are Tab-reachable after the
+  keyboard fix above, but the player window's volume and
+  seek sliders still do not take keyboard focus on macOS
+  (the same wx/NSSlider behaviour). VoiceOver adjustment
+  works through the accessibility actions. Fixing the
+  player sliders is a separate slice, not made here.
 - Screen-reader behaviour itself (JAWS/NVDA announcements,
   slider value speech) was not driven here. Tibor's JAWS/NVDA
   pass and Hungarian review are the evidence for that layer,

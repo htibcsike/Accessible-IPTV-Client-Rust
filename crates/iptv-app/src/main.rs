@@ -15653,6 +15653,98 @@ fn equalizer_slider_label(name: &str, gain_db: i32) -> String {
     )
 }
 
+/// The gain a slider key asks for, or `None` when the key is
+/// not a slider key: arrows step one decibel (Up/Right raise,
+/// Down/Left lower), PageUp/PageDown five, Home/End go to the
+/// ends, clamped to the slider range. The dialog owns these
+/// keys on every platform (see `prompt_equalizer`), so the
+/// step is the promised one decibel even where a native
+/// slider would step by a twentieth of its range (macOS) or
+/// lower the gain for Up (a Windows trackbar without natural
+/// keys).
+fn equalizer_slider_key_value(key: i32, current: i32) -> Option<i32> {
+    let delta = match key {
+        WXK_LEFT | WXK_DOWN | WXK_NUMPAD_LEFT | WXK_NUMPAD_DOWN => -1,
+        WXK_RIGHT | WXK_UP | WXK_NUMPAD_RIGHT | WXK_NUMPAD_UP => 1,
+        WXK_PAGEUP | WXK_NUMPAD_PAGEUP => 5,
+        WXK_PAGEDOWN | WXK_NUMPAD_PAGEDOWN => -5,
+        WXK_HOME | WXK_NUMPAD_HOME => return Some(-20),
+        WXK_END | WXK_NUMPAD_END => return Some(20),
+        _ => return None,
+    };
+    Some((current + delta).clamp(-20, 20))
+}
+
+/// Focus one equalizer slider. Everywhere but macOS that is
+/// plain `set_focus`; on macOS wx's `SetFocus` silently does
+/// nothing for a slider (the `NSSlider` is not in the key view
+/// loop and wx never asks it to take focus), so the window is
+/// asked directly, exactly as the Python edition does.
+fn focus_equalizer_slider(slider: Slider) {
+    #[cfg(target_os = "macos")]
+    if make_first_responder(slider) {
+        return;
+    }
+    slider.set_focus();
+}
+
+/// Ask the slider's window to make the slider first responder
+/// through the Objective-C runtime; `false` when the native
+/// view or its window is not there, so the caller falls back
+/// to wx focus.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)] // Cocoa first-responder focus; see focus_equalizer_slider.
+#[allow(non_snake_case)] // Objective-C runtime symbol names.
+#[allow(clashing_extern_declarations)] // Two typed aliases of objc_msgSend; see below.
+fn make_first_responder(slider: Slider) -> bool {
+    use std::ffi::{c_char, c_void};
+
+    // objc_msgSend is declared variadic, but it is not a
+    // variadic function: it tail-calls the method, which
+    // reads its arguments from registers. Calling it through
+    // a variadic signature on arm64 puts the argument on the
+    // stack instead, and makeFirstResponder: receives
+    // garbage (the first live Tab to a slider killed the
+    // app). Each call therefore goes through a typed alias
+    // of the symbol, the same shapes the Python edition
+    // gives ctypes.
+    #[link(name = "objc")]
+    unsafe extern "C" {
+        fn sel_registerName(name: *const c_char) -> *mut c_void;
+        #[link_name = "objc_msgSend"]
+        fn objc_msg_send_window(receiver: *mut c_void, selector: *mut c_void) -> *mut c_void;
+        #[link_name = "objc_msgSend"]
+        fn objc_msg_send_make_first_responder(
+            receiver: *mut c_void,
+            selector: *mut c_void,
+            responder: *mut c_void,
+        ) -> *mut c_void;
+    }
+
+    let handle = slider.get_handle();
+    if handle.is_null() {
+        return false;
+    }
+    // SAFETY: the handle is the live slider's NSView (wx's
+    // GetHandle on Cocoa, the same handle the Python edition
+    // passes to makeFirstResponder:), and this runs on the UI
+    // thread inside the dialog's key handler. `window` and
+    // `makeFirstResponder:` are the standard NSView/NSWindow
+    // selectors for exactly this.
+    unsafe {
+        let window = objc_msg_send_window(handle, sel_registerName(c"window".as_ptr()));
+        if window.is_null() {
+            return false;
+        }
+        !objc_msg_send_make_first_responder(
+            window,
+            sel_registerName(c"makeFirstResponder:".as_ptr()),
+            handle,
+        )
+        .is_null()
+    }
+}
+
 /// The Equalizer dialog: an enable switch, a preset choice,
 /// a preamp slider and ten band sliders, every one a native
 /// keyboard-operable control with a spoken name and value.
@@ -15673,7 +15765,6 @@ fn prompt_equalizer(
         .with_size(520, 680)
         .build();
     dialog.set_accessibility_label(&tr("Equalizer"));
-    bind_escape_cancel(dialog);
     let panel = Panel::builder(&dialog).build();
     let sizer = BoxSizer::builder(Orientation::Vertical).build();
 
@@ -15883,6 +15974,109 @@ fn prompt_equalizer(
     ok.on_click(move |_| dialog_ok.end_modal(ID_OK));
     let dialog_cancel = dialog;
     cancel.on_click(move |_| dialog_cancel.end_modal(ID_CANCEL));
+
+    // Tab, Escape and the slider keys are handled here, not
+    // left to the native controls, mirroring the Python
+    // edition: on macOS a wx slider is not in the key view
+    // loop, so Tab from the preset choice never reaches the
+    // sliders or the buttons, and a focused slider steps two
+    // decibels per arrow press (a twentieth of its range)
+    // instead of the one decibel the status line promises.
+    // The ring is Enable, Preset, Preamp, the ten bands,
+    // Reset, OK, Cancel, wrapping both ways; on Windows,
+    // where native focus already walks that order, the ring
+    // drives the same order through set_focus and the arrow
+    // steps stay the natural-keys ones.
+    {
+        #[derive(Clone, Copy)]
+        enum EqFocus {
+            Check(CheckBox),
+            Choice(Choice),
+            Slider(Slider),
+            Button(Button),
+        }
+        impl EqFocus {
+            fn has_focus(self) -> bool {
+                match self {
+                    Self::Check(control) => control.has_focus(),
+                    Self::Choice(control) => control.has_focus(),
+                    Self::Slider(control) => control.has_focus(),
+                    Self::Button(control) => control.has_focus(),
+                }
+            }
+
+            fn focus(self) {
+                match self {
+                    Self::Check(control) => control.set_focus(),
+                    Self::Choice(control) => control.set_focus(),
+                    Self::Slider(control) => focus_equalizer_slider(control),
+                    Self::Button(control) => control.set_focus(),
+                }
+            }
+        }
+        let mut ring = vec![
+            EqFocus::Check(enabled),
+            EqFocus::Choice(preset_choice),
+            EqFocus::Slider(preamp_slider),
+        ];
+        ring.extend(band_sliders.iter().copied().map(EqFocus::Slider));
+        ring.extend([
+            EqFocus::Button(reset),
+            EqFocus::Button(ok),
+            EqFocus::Button(cancel),
+        ]);
+        let sliders: Vec<Slider> = std::iter::once(preamp_slider)
+            .chain(band_sliders.iter().copied())
+            .collect();
+        let working = Rc::clone(&working);
+        let sync = sync.clone();
+        dialog.bind_internal(EventType::CHAR_HOOK, move |event| {
+            let Some(key) = event.get_key_code() else {
+                event.skip(true);
+                return;
+            };
+            if key == WXK_ESCAPE {
+                dialog.end_modal(ID_CANCEL);
+                event.skip(false);
+                return;
+            }
+            if key == WXK_TAB && !event.control_down() && !event.alt_down() && !event.meta_down() {
+                let next = match ring.iter().position(|control| control.has_focus()) {
+                    Some(index) if event.shift_down() => (index + ring.len() - 1) % ring.len(),
+                    Some(index) => (index + 1) % ring.len(),
+                    None if event.shift_down() => ring.len() - 1,
+                    None => 0,
+                };
+                ring[next].focus();
+                event.skip(false);
+                return;
+            }
+            let modified =
+                event.shift_down() || event.control_down() || event.alt_down() || event.meta_down();
+            if !modified {
+                if let Some(index) = sliders.iter().position(WxWidget::has_focus) {
+                    if let Some(value) = equalizer_slider_key_value(key, sliders[index].get_value())
+                    {
+                        sliders[index].set_value(value);
+                        {
+                            let mut settings = working.borrow_mut();
+                            #[allow(clippy::cast_precision_loss)] // whole dB slider
+                            if index == 0 {
+                                settings.preamp_db = value as f32;
+                            } else {
+                                settings.bands_db[index - 1] = value as f32;
+                            }
+                            settings.refresh_preset_name();
+                        }
+                        sync(true);
+                        event.skip(false);
+                        return;
+                    }
+                }
+            }
+            event.skip(true);
+        });
+    }
 
     enabled.set_focus();
     if dialog.show_modal_tracked() == ID_OK {
@@ -34202,15 +34396,15 @@ fn suffix_result_matches(
 #[cfg(test)]
 mod tests {
     use super::{
-        mask_url_credentials, menu_label, set_translator, tr_pos, trf, update_handoff_decision,
-        I18n, UpdateHandoff, PM_ADD_BOOKMARK, PM_AUDIO_DEVICE, PM_BOOKMARKS, PM_CAST, PM_CHAPTERS,
-        PM_EQUALIZER, PM_EXCERPT, PM_EXIT, PM_FULLSCREEN, PM_GO_TO_TIME, PM_HIDE, PM_LIVE_BUFFER,
-        PM_LOAD_SUBS, PM_MEDIA_TIME, PM_MUTE, PM_NEXT_EPISODE, PM_NEXT_SUB, PM_NORMAL_SPEED,
-        PM_NO_TRACKS, PM_PLAY_PAUSE, PM_PREV_EPISODE, PM_PREV_SUB, PM_READ_EMBEDDED, PM_READ_SUB,
-        PM_RECORD, PM_RETURN_LIVE, PM_REWIND, PM_SAVE_CLIP, PM_SEEK_BACK_10, PM_SEEK_BACK_60,
-        PM_SEEK_FORWARD_10, PM_SEEK_FORWARD_60, PM_SLEEP, PM_SPEAK_SUBS, PM_SPEED, PM_STOP,
-        PM_SUBTITLE_FIND, PM_SUBTITLE_TIMING, PM_SUBTITLE_TRANSCRIPT, PM_SUB_BASE, PM_TRACK_BASE,
-        PM_WHATS_PLAYING,
+        equalizer_slider_key_value, mask_url_credentials, menu_label, set_translator, tr_pos, trf,
+        update_handoff_decision, I18n, UpdateHandoff, PM_ADD_BOOKMARK, PM_AUDIO_DEVICE,
+        PM_BOOKMARKS, PM_CAST, PM_CHAPTERS, PM_EQUALIZER, PM_EXCERPT, PM_EXIT, PM_FULLSCREEN,
+        PM_GO_TO_TIME, PM_HIDE, PM_LIVE_BUFFER, PM_LOAD_SUBS, PM_MEDIA_TIME, PM_MUTE,
+        PM_NEXT_EPISODE, PM_NEXT_SUB, PM_NORMAL_SPEED, PM_NO_TRACKS, PM_PLAY_PAUSE,
+        PM_PREV_EPISODE, PM_PREV_SUB, PM_READ_EMBEDDED, PM_READ_SUB, PM_RECORD, PM_RETURN_LIVE,
+        PM_REWIND, PM_SAVE_CLIP, PM_SEEK_BACK_10, PM_SEEK_BACK_60, PM_SEEK_FORWARD_10,
+        PM_SEEK_FORWARD_60, PM_SLEEP, PM_SPEAK_SUBS, PM_SPEED, PM_STOP, PM_SUBTITLE_FIND,
+        PM_SUBTITLE_TIMING, PM_SUBTITLE_TRANSCRIPT, PM_SUB_BASE, PM_TRACK_BASE, PM_WHATS_PLAYING,
     };
 
     #[test]
@@ -34277,6 +34471,31 @@ mod tests {
             sorted.windows(2).all(|pair| pair[0] != pair[1]),
             "duplicate Playback menu id"
         );
+    }
+
+    #[test]
+    fn equalizer_slider_keys_step_one_decibel() {
+        // The dialog's status line promises one decibel per
+        // arrow press; PageUp/PageDown step five and Home/End
+        // go to the ends, clamped at the range (the macOS
+        // native step of two decibels is what this replaces).
+        use super::{
+            WXK_DOWN, WXK_END, WXK_HOME, WXK_LEFT, WXK_NUMPAD_UP, WXK_PAGEDOWN, WXK_PAGEUP,
+            WXK_RIGHT, WXK_TAB, WXK_UP,
+        };
+        assert_eq!(equalizer_slider_key_value(WXK_UP, 0), Some(1));
+        assert_eq!(equalizer_slider_key_value(WXK_RIGHT, 0), Some(1));
+        assert_eq!(equalizer_slider_key_value(WXK_NUMPAD_UP, 0), Some(1));
+        assert_eq!(equalizer_slider_key_value(WXK_DOWN, 0), Some(-1));
+        assert_eq!(equalizer_slider_key_value(WXK_LEFT, 0), Some(-1));
+        assert_eq!(equalizer_slider_key_value(WXK_PAGEUP, 0), Some(5));
+        assert_eq!(equalizer_slider_key_value(WXK_PAGEDOWN, 0), Some(-5));
+        assert_eq!(equalizer_slider_key_value(WXK_HOME, 3), Some(-20));
+        assert_eq!(equalizer_slider_key_value(WXK_END, -3), Some(20));
+        assert_eq!(equalizer_slider_key_value(WXK_UP, 20), Some(20));
+        assert_eq!(equalizer_slider_key_value(WXK_PAGEUP, 18), Some(20));
+        assert_eq!(equalizer_slider_key_value(WXK_DOWN, -20), Some(-20));
+        assert_eq!(equalizer_slider_key_value(WXK_TAB, 0), None);
     }
 
     #[test]
