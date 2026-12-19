@@ -14657,12 +14657,12 @@ const PM_NEXT_EPISODE: i32 = 5336;
 const PM_SUBTITLE_TIMING: i32 = 5337;
 const PM_READ_EMBEDDED: i32 = 5338;
 const PM_CHAPTERS: i32 = 5339;
-const PM_MUTE: i32 = 5341;
-const PM_SUBTITLE_FIND: i32 = 5343;
-const PM_SPEED: i32 = 5344;
-const PM_NORMAL_SPEED: i32 = 5345;
-const PM_SUBTITLE_TRANSCRIPT: i32 = 5346;
-const PM_EXCERPT: i32 = 5347;
+const PM_MUTE: i32 = 5381;
+const PM_SUBTITLE_FIND: i32 = 5382;
+const PM_SPEED: i32 = 5383;
+const PM_NORMAL_SPEED: i32 = 5384;
+const PM_SUBTITLE_TRANSCRIPT: i32 = 5385;
+const PM_EXCERPT: i32 = 5386;
 const PM_SEEK_BACK_10: i32 = 5460;
 const PM_SEEK_FORWARD_10: i32 = 5461;
 const PM_SEEK_BACK_60: i32 = 5462;
@@ -14674,6 +14674,11 @@ const PM_BOOKMARKS: i32 = 5467;
 // Outside the dynamic PM_TRACK_BASE..+40 and PM_SUB_BASE..+41
 // ranges dispatch checks first; an id inside either would be
 // read as a track selection and never reach its match arm.
+// PM_MUTE, PM_SUBTITLE_FIND, PM_SPEED, PM_NORMAL_SPEED,
+// PM_SUBTITLE_TRANSCRIPT and PM_EXCERPT sat inside the track
+// range (5341, 5343..=5347) from the v0.4.71 track slice
+// until they moved beside PM_EQUALIZER here; a unit test
+// guards every Playback id against both ranges.
 const PM_EQUALIZER: i32 = 5380;
 const PM_TRACK_BASE: i32 = 5340;
 const PM_SUB_BASE: i32 = 5400;
@@ -34195,8 +34200,81 @@ fn suffix_result_matches(
 mod tests {
     use super::{
         mask_url_credentials, menu_label, set_translator, tr_pos, trf, update_handoff_decision,
-        I18n, UpdateHandoff,
+        I18n, UpdateHandoff, PM_ADD_BOOKMARK, PM_AUDIO_DEVICE, PM_BOOKMARKS, PM_CAST, PM_CHAPTERS,
+        PM_EQUALIZER, PM_EXCERPT, PM_EXIT, PM_FULLSCREEN, PM_GO_TO_TIME, PM_HIDE, PM_LIVE_BUFFER,
+        PM_LOAD_SUBS, PM_MEDIA_TIME, PM_MUTE, PM_NEXT_EPISODE, PM_NEXT_SUB, PM_NORMAL_SPEED,
+        PM_NO_TRACKS, PM_PLAY_PAUSE, PM_PREV_EPISODE, PM_PREV_SUB, PM_READ_EMBEDDED, PM_READ_SUB,
+        PM_RECORD, PM_RETURN_LIVE, PM_REWIND, PM_SAVE_CLIP, PM_SEEK_BACK_10, PM_SEEK_BACK_60,
+        PM_SEEK_FORWARD_10, PM_SEEK_FORWARD_60, PM_SLEEP, PM_SPEAK_SUBS, PM_SPEED, PM_STOP,
+        PM_SUBTITLE_FIND, PM_SUBTITLE_TIMING, PM_SUBTITLE_TRANSCRIPT, PM_SUB_BASE, PM_TRACK_BASE,
+        PM_WHATS_PLAYING,
     };
+
+    #[test]
+    fn playback_menu_ids_avoid_the_dynamic_track_ranges() {
+        // Dispatch checks the audio-track and subtitle ranges
+        // before the fixed-id match, so a fixed id inside
+        // either range would select a track instead of running
+        // its own arm (the v0.4.71 mute/find/speed bug).
+        let ids = [
+            PM_PLAY_PAUSE,
+            PM_STOP,
+            PM_SLEEP,
+            PM_RECORD,
+            PM_NO_TRACKS,
+            PM_LOAD_SUBS,
+            PM_SPEAK_SUBS,
+            PM_READ_SUB,
+            PM_PREV_SUB,
+            PM_NEXT_SUB,
+            PM_AUDIO_DEVICE,
+            PM_LIVE_BUFFER,
+            PM_REWIND,
+            PM_RETURN_LIVE,
+            PM_SAVE_CLIP,
+            PM_CAST,
+            PM_FULLSCREEN,
+            PM_WHATS_PLAYING,
+            PM_HIDE,
+            PM_EXIT,
+            PM_PREV_EPISODE,
+            PM_NEXT_EPISODE,
+            PM_SUBTITLE_TIMING,
+            PM_READ_EMBEDDED,
+            PM_CHAPTERS,
+            PM_MUTE,
+            PM_SUBTITLE_FIND,
+            PM_SPEED,
+            PM_NORMAL_SPEED,
+            PM_SUBTITLE_TRANSCRIPT,
+            PM_EXCERPT,
+            PM_SEEK_BACK_10,
+            PM_SEEK_FORWARD_10,
+            PM_SEEK_BACK_60,
+            PM_SEEK_FORWARD_60,
+            PM_GO_TO_TIME,
+            PM_MEDIA_TIME,
+            PM_ADD_BOOKMARK,
+            PM_BOOKMARKS,
+            PM_EQUALIZER,
+        ];
+        for id in ids {
+            assert!(
+                !(PM_TRACK_BASE..PM_TRACK_BASE + 40).contains(&id),
+                "{id} inside the audio-track range"
+            );
+            assert!(
+                !(PM_SUB_BASE..PM_SUB_BASE + 41).contains(&id),
+                "{id} inside the subtitle range"
+            );
+        }
+        let mut sorted = ids;
+        sorted.sort_unstable();
+        assert!(
+            sorted.windows(2).all(|pair| pair[0] != pair[1]),
+            "duplicate Playback menu id"
+        );
+    }
 
     #[test]
     fn source_url_credentials_are_masked_for_display() {
