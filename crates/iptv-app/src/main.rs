@@ -15699,7 +15699,10 @@ fn prompt_equalizer(
     let make_slider = |panel: &Panel, sizer: &BoxSizer, name: &str, gain: f32| -> Slider {
         let caption = StaticText::builder(panel).with_label(name).build();
         sizer.add(&caption, 0, SizerFlag::All, 4);
-        let slider = Slider::builder(panel).build();
+        // Natural keys: Up/Right raise the gain on every
+        // platform. A native Windows trackbar lowers it for
+        // Up, the opposite of what the spoken value promises.
+        let slider = Slider::builder(panel).with_natural_keys(true).build();
         slider.set_range(-20, 20);
         #[allow(clippy::cast_possible_truncation)] // whole dB by design
         let value = gain as i32;
