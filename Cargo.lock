@@ -996,7 +996,7 @@ checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
 name = "iptv-app"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "chrono",
  "iptv-core",
@@ -1015,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "iptv-core"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "aes",
  "base64",
@@ -1047,7 +1047,7 @@ dependencies = [
 
 [[package]]
 name = "iptv-mpv"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "iptv-core",
  "libloading 0.9.1",
@@ -1055,21 +1055,21 @@ dependencies = [
 
 [[package]]
 name = "iptv-sapi"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "iptv-core",
 ]
 
 [[package]]
 name = "iptv-signer"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "minisign",
 ]
 
 [[package]]
 name = "iptv-vlc"
-version = "0.4.72"
+version = "0.4.73"
 dependencies = [
  "iptv-core",
  "libloading 0.9.1",
@@ -1982,7 +1982,7 @@ dependencies = [
 [[package]]
 name = "ship-shape"
 version = "0.6.0"
-source = "git+https://git.serrebiradio.com/serrebi/ship-shape?rev=a02488d9df6a824675d77855bfe193703872c2ee#a02488d9df6a824675d77855bfe193703872c2ee"
+source = "git+https://git.serrebiradio.com/serrebi/ship-shape?rev=b04d6072f0164b17c601729082895fb147446e26#b04d6072f0164b17c601729082895fb147446e26"
 dependencies = [
  "homeport",
  "minisign-verify",

@@ -5,6 +5,10 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.73
+
+- In the Microsoft Store copy, checking for updates opens the Store's updates page, because the Store installs its updates. Before, the update could be downloaded but never installed. Copies from the website update themselves as before.
+
 ## 0.4.72
 
 - Accessible multi-band equalizer (Tibor Hermann's second PR #217 proposal, after subtitles). In the player window, Playback > Equalizer opens a dialog with an Enable equalizer switch, a Preset choice (Flat, Bass boost, Treble boost, Vocal clarity, Classical, Rock, Pop, Dance, Soft, Headphones, and Custom), a Preamp slider, and ten band sliders from 60 Hz to 16 kHz. Arrow keys adjust the focused slider by one decibel, from -20 to +20, and every slider announces its band and value. Changes preview live while you listen; choosing a preset switches the equalizer on, moving a slider turns the preset into Custom, and Reset returns every slider to zero. OK saves the settings; Cancel, or Escape, restores the settings the dialog opened with, live as well as saved. The equalizer works with both built-in engines: libVLC's native equalizer under VLC, and an audio filter chain under MPV, applied before each load and live from the dialog. Disabled or flat settings insert no filter. If the basic player is in use, or the engine refuses the settings, the dialog and the player status line say so instead of claiming success; the settings are still saved and apply when VLC or MPV plays. The new strings are translated into Hungarian; other languages show them in English until their catalogues catch up.
