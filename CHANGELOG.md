@@ -5,6 +5,10 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.74
+
+- Fix the Linux tray icon so it can be opened from the keyboard (Enter and the context menu now work, as with Telegram and Discord).
+
 ## 0.4.73
 
 - In the Microsoft Store copy, checking for updates opens the Store's updates page, because the Store installs its updates. Before, the update could be downloaded but never installed. Copies from the website update themselves as before.
