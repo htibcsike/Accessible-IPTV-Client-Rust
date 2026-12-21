@@ -1,15 +1,15 @@
-//! The Linux tray icon as a StatusNotifierItem.
+//! The Linux tray icon as a `StatusNotifierItem`.
 //!
-//! wx's TaskBarIcon on Linux is a GtkStatusIcon: an XEmbed plug in the
+//! wx's `TaskBarIcon` on Linux is a `GtkStatusIcon`: an `XEmbed` plug in the
 //! notification area. Panels expose that plug to assistive technology
 //! as a nameless icon with no action, so a screen-reader user can focus
 //! it but cannot press Enter on it or open its context menu from the
 //! keyboard; apps that work there (Telegram, Discord) register a
-//! StatusNotifierItem, which the panel shows as a named button whose
+//! `StatusNotifierItem`, which the panel shows as a named button whose
 //! click action sends Activate. This module registers the same
 //! protocol through ksni and reports every request over a channel; a
 //! UI timer drains it and does the window work on the UI thread. When
-//! no StatusNotifier host is running, `spawn` returns None and the wx
+//! no `StatusNotifier` host is running, `spawn` returns None and the wx
 //! icon stays the tray.
 
 use std::sync::mpsc::{Receiver, Sender};
@@ -155,7 +155,7 @@ impl LinuxTray {
     }
 }
 
-/// Registers the StatusNotifierItem; None when the desktop has no SNI
+/// Registers the `StatusNotifierItem`; None when the desktop has no SNI
 /// host, leaving the wx tray icon as the fallback.
 pub fn spawn(labels: Labels) -> Option<LinuxTray> {
     use ksni::blocking::TrayMethods as _;

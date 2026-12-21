@@ -8100,13 +8100,13 @@ fn bind_tray(frame: Frame, wiring: &Wiring, status: Status) {
     // doubling it. The wx icon above stays unshown in that case.
     #[cfg(target_os = "linux")]
     if let Some(lt) = linux_tray::spawn(linux_tray::Labels {
-        restore: tr("Restore").to_string(),
-        show_player: tr("Show Player").to_string(),
-        play_pause: tr("Play/Pause").to_string(),
-        stop: tr("Stop").to_string(),
-        cast: tr("Cast / Connect...").to_string(),
-        stop_recording: tr("Stop Recording(s)").to_string(),
-        exit: tr("Exit").to_string(),
+        restore: tr("Restore").clone(),
+        show_player: tr("Show Player").clone(),
+        play_pause: tr("Play/Pause").clone(),
+        stop: tr("Stop").clone(),
+        cast: tr("Cast / Connect...").clone(),
+        stop_recording: tr("Stop Recording(s)").clone(),
+        exit: tr("Exit").clone(),
     }) {
         bind_linux_tray(frame, wiring, status, lt);
         return;
