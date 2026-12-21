@@ -91,11 +91,7 @@ impl ksni::Tray for Inner {
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
-        fn item(
-            label: String,
-            command: TrayCommand,
-            enabled: bool,
-        ) -> ksni::MenuItem<Inner> {
+        fn item(label: String, command: TrayCommand, enabled: bool) -> ksni::MenuItem<Inner> {
             StandardItem {
                 label,
                 enabled,

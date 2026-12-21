@@ -8148,12 +8148,7 @@ fn bind_tray(frame: Frame, wiring: &Wiring, status: Status) {
 /// leaked like the other long-lived timers; process exit takes
 /// the icon down with the app.
 #[cfg(target_os = "linux")]
-fn bind_linux_tray(
-    frame: Frame,
-    wiring: &Wiring,
-    status: Status,
-    tray: linux_tray::LinuxTray,
-) {
+fn bind_linux_tray(frame: Frame, wiring: &Wiring, status: Status, tray: linux_tray::LinuxTray) {
     let tray: &'static linux_tray::LinuxTray = Box::leak(Box::new(tray));
     let tick_wiring = clone_wiring(wiring);
     let timer = Box::leak(Box::new(Timer::new(&frame)));
