@@ -12,6 +12,8 @@
 #[allow(unsafe_code)] // GTK focus events require the native tree bindings.
 mod a11y_tree;
 mod buffer;
+#[cfg(target_os = "linux")]
+mod linux_tray;
 mod relay;
 
 // Translations are embedded in the binary (patois): the app
@@ -8034,6 +8036,9 @@ fn build_tray_icon() -> TaskBarIcon {
     let icon = TaskBarIcon::builder()
         .with_tooltip("Accessible IPTV Client")
         .build();
+    // On Linux the icon is only shown when no StatusNotifierItem
+    // host took over (see bind_tray); bind_tray sets it on fallback.
+    #[cfg(not(target_os = "linux"))]
     if let Some(bitmap) = Bitmap::new(16, 16) {
         icon.set_icon(&bitmap, "Accessible IPTV Client");
     }
@@ -8088,7 +8093,29 @@ fn build_tray_menu(wiring: &Wiring) -> Menu {
 /// left-click restore (Python: left up and double-click both
 /// restore, for NVDA/JAWS tray navigation).
 fn bind_tray(frame: Frame, wiring: &Wiring, status: Status) {
+    // Linux first choice: a StatusNotifierItem (see linux_tray.rs).
+    // wx's GtkStatusIcon is a nameless XEmbed plug to a screen reader
+    // there, so Enter and the context menu cannot open it; when an
+    // SNI host is running, it replaces the wx icon instead of
+    // doubling it. The wx icon above stays unshown in that case.
+    #[cfg(target_os = "linux")]
+    if let Some(lt) = linux_tray::spawn(linux_tray::Labels {
+        restore: tr("Restore").to_string(),
+        show_player: tr("Show Player").to_string(),
+        play_pause: tr("Play/Pause").to_string(),
+        stop: tr("Stop").to_string(),
+        cast: tr("Cast / Connect...").to_string(),
+        stop_recording: tr("Stop Recording(s)").to_string(),
+        exit: tr("Exit").to_string(),
+    }) {
+        bind_linux_tray(frame, wiring, status, lt);
+        return;
+    }
     let icon = Rc::clone(&wiring.tray);
+    #[cfg(target_os = "linux")]
+    if let Some(bitmap) = Bitmap::new(16, 16) {
+        icon.set_icon(&bitmap, "Accessible IPTV Client");
+    }
     let popup_wiring = clone_wiring(wiring);
     let popup_icon = Rc::clone(&icon);
     icon.on_mouse_right_up(move |_| {
@@ -8113,6 +8140,44 @@ fn bind_tray(frame: Frame, wiring: &Wiring, status: Status) {
             dbl_frame.raise();
         });
     }
+}
+
+/// Linux tray drain: a timer follows the player/recording state
+/// the menu items enable from, and runs each SNI command through
+/// the same dispatch as the wx tray menu. The tray and timer are
+/// leaked like the other long-lived timers; process exit takes
+/// the icon down with the app.
+#[cfg(target_os = "linux")]
+fn bind_linux_tray(
+    frame: Frame,
+    wiring: &Wiring,
+    status: Status,
+    tray: linux_tray::LinuxTray,
+) {
+    let tray: &'static linux_tray::LinuxTray = Box::leak(Box::new(tray));
+    let tick_wiring = clone_wiring(wiring);
+    let timer = Box::leak(Box::new(Timer::new(&frame)));
+    let last_state = std::cell::Cell::new((false, false));
+    timer.on_tick(move |_| {
+        let loaded = tick_wiring.player.borrow().current_channel.is_some();
+        let recording = tick_wiring.recordings.borrow().active_count() > 0;
+        if last_state.replace((loaded, recording)) != (loaded, recording) {
+            tray.set_state(loaded, recording);
+        }
+        while let Ok(command) = tray.commands.try_recv() {
+            let id = match command {
+                linux_tray::TrayCommand::Restore => TRAY_RESTORE,
+                linux_tray::TrayCommand::ShowPlayer => TRAY_SHOW_PLAYER,
+                linux_tray::TrayCommand::PlayPause => TRAY_PLAY_PAUSE,
+                linux_tray::TrayCommand::Stop => TRAY_STOP,
+                linux_tray::TrayCommand::Cast => TRAY_CAST,
+                linux_tray::TrayCommand::StopRecording => TRAY_STOP_RECORDING,
+                linux_tray::TrayCommand::Exit => TRAY_EXIT,
+            };
+            dispatch_tray_menu(&tick_wiring, frame, status, id);
+        }
+    });
+    timer.start(200, false);
 }
 
 /// One tray menu selection.
