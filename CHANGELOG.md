@@ -5,6 +5,12 @@ adjacent releases were part of the same fix stream, they are combined with a
 version range such as `0.2.2-0.2.3`. Each release's section below is its
 Forgejo release note, taken from this file by the release workflow.
 
+## 0.4.75
+
+- A guide with a broken programme time no longer stops the whole guide import.
+- A Stalker Portal login that failed once is tried again, instead of failing until the app restarts.
+- Stream headers separated by "&", the way Kodi playlists write them, are read as separate headers.
+
 ## 0.4.74
 
 - Fix the Linux tray icon so it can be opened from the keyboard (Enter and the context menu now work, as with Telegram and Discord).
