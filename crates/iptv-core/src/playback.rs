@@ -160,6 +160,36 @@ fn apply_modifier(headers: &mut StreamHeaders, key: &str, value: &str, fill_only
     }
 }
 
+/// Kodi separates the headers after one `|` with `&`. A `&` splits only
+/// before a clear header name, so a raw one inside a value (a cookie, an
+/// address) stays in it (Python `_MODIFIER_SEPARATOR_RE`).
+fn split_kodi_headers(tail: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    for (at, _) in tail.match_indices('&') {
+        let name = tail[at + 1..]
+            .split_once('=')
+            .map_or(String::new(), |(name, _)| name.to_lowercase());
+        let header = name.starts_with("http-")
+            || matches!(
+                name.as_str(),
+                "user-agent"
+                    | "referer"
+                    | "referrer"
+                    | "origin"
+                    | "cookie"
+                    | "authorization"
+                    | "x-forwarded-for"
+            );
+        if header && name.bytes().all(|b| b == b'-' || b.is_ascii_lowercase()) {
+            parts.push(&tail[start..at]);
+            start = at + 1;
+        }
+    }
+    parts.push(&tail[start..]);
+    parts
+}
+
 /// Split `url|Key=Value|...` into the clean URL and its modifiers
 /// (Python `split_stream_modifiers`).
 #[must_use]
@@ -168,7 +198,7 @@ pub fn split_stream_modifiers(url: &str) -> (String, StreamHeaders) {
     let Some((base, tail)) = url.split_once('|') else {
         return (url.trim().to_string(), headers);
     };
-    for part in tail.split('|') {
+    for part in tail.split('|').flat_map(split_kodi_headers) {
         let Some((key, value)) = part.split_once('=') else {
             continue;
         };
@@ -1635,6 +1665,18 @@ mod tests {
         assert_eq!(headers.get("User-Agent"), Some("My Agent"));
         assert_eq!(headers.get("Referer"), Some("http://ref/"));
         assert_eq!(headers.extra, vec!["X-Custom: v"]);
+    }
+
+    #[test]
+    fn kodi_ampersands_separate_headers_but_stay_inside_values() {
+        let (url, headers) = split_stream_modifiers(
+            "http://x/y.ts|User-Agent=curl&Referer=http://r/?a=1&auth=2&Cookie=k=v",
+        );
+        assert_eq!(url, "http://x/y.ts");
+        assert_eq!(headers.get("User-Agent"), Some("curl"));
+        assert_eq!(headers.get("Referer"), Some("http://r/?a=1&auth=2"));
+        assert_eq!(headers.get("Cookie"), Some("k=v"));
+        assert!(headers.extra.is_empty());
     }
 
     #[test]
