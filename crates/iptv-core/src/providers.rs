@@ -570,16 +570,20 @@ impl StalkerClient {
             .ok_or_else(|| "Portal handshake failed: no token returned".to_string())?;
         self.token_set(Some((token.to_string(), now)));
         if !self.cfg.username.is_empty() || !self.cfg.password.is_empty() {
-            let auth = self.portal_call(
-                &[
-                    ("type", "stb"),
-                    ("action", "login"),
-                    ("login", &self.cfg.username),
-                    ("password", &self.cfg.password),
-                    ("JsHttpRequest", "1-xml"),
-                ],
-                true,
-            )?;
+            let auth = self
+                .portal_call(
+                    &[
+                        ("type", "stb"),
+                        ("action", "login"),
+                        ("login", &self.cfg.username),
+                        ("password", &self.cfg.password),
+                        ("JsHttpRequest", "1-xml"),
+                    ],
+                    true,
+                )
+                // A token that never logged in must not pass for a
+                // session for the next 25 minutes.
+                .inspect_err(|_| self.token_set(None))?;
             if let Some(new_token) = portal_token(&auth) {
                 self.token_set(Some((new_token.to_string(), now)));
             }
@@ -2070,6 +2074,48 @@ fn stalker_report(payload: &Value) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Python `test_a_failed_login_is_tried_again_next_time`: the handshake
+    /// token alone must not pass for a session for 25 minutes.
+    #[test]
+    fn a_failed_portal_login_is_tried_again_next_time() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let base = format!("http://{}", listener.local_addr().expect("address"));
+        let server = std::thread::spawn(move || {
+            for (status, body) in [
+                ("200 OK", r#"{"js":{"token":"handshake1"}}"#),
+                ("500 Error", ""),
+                ("200 OK", r#"{"js":{"token":"handshake2"}}"#),
+                ("200 OK", r#"{"js":{"token":"session"}}"#),
+            ] {
+                let (mut stream, _) = listener.accept().expect("accept");
+                let mut request = Vec::new();
+                let mut buffer = [0; 1024];
+                while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let read = stream.read(&mut buffer).expect("read");
+                    assert!(read > 0, "the request was cut off");
+                    request.extend_from_slice(&buffer[..read]);
+                }
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .expect("write");
+            }
+        });
+        let client = StalkerClient::new(StalkerConfig {
+            base_url: base,
+            username: "user".to_string(),
+            password: "pass".to_string(),
+            ..StalkerConfig::default()
+        });
+        assert!(client.ensure_token(1_000).is_err());
+        client.ensure_token(1_001).expect("second login");
+        assert_eq!(client.token_get(), Some(("session".to_string(), 1_001)));
+        server.join().expect("server");
+    }
 
     #[test]
     fn base_url_normalization_drops_query_and_fragment() {
